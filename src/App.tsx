@@ -64,7 +64,17 @@ import {
   resetClassesToPJOKDefaults,
   syncAllFromRemote,
   subscribeSyncStatus,
+  applyCrossDeviceSyncFromUrl,
+  forcePushLocalDataToCloud,
+  forcePullCloudDataToLocal,
 } from './services/storage';
+import {
+  initializeCloudSession,
+  resetCloudSessionCache,
+  subscribeToRemoteSyncSignal,
+} from './services/firestoreSync';
+import { useAuth } from './context/AuthContext';
+import { Cloud, LogIn, RefreshCw, X, AlertCircle } from 'lucide-react';
 
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
@@ -115,6 +125,9 @@ export default function App() {
   );
   const [reflections, setReflections] = useState<ReflectionCard[]>(getReflections());
 
+  const { user, authReady, authError, isSigningIn, signInWithGoogle, clearAuthError } = useAuth();
+  const [hideCloudBanner, setHideCloudBanner] = useState(false);
+
   // Storage and Sync Status
   const [syncStatus, setSyncStatus] = useState<{
     isSyncing: boolean;
@@ -145,15 +158,91 @@ export default function App() {
     }
   }, [mentoringJournals.length]);
 
-  // Auto-sync class and student integrity on app mount to prevent demo mismatches
+  // Apply cross-device sync link if present, then auto-sync with Google Spreadsheet on startup
   useEffect(() => {
-    syncAllClassesWithData().then((res) => {
-      if (res.studentsSynced > 0 || res.journalsSynced > 0) {
+    const initSyncAndIntegrity = async () => {
+      const appliedLink = applyCrossDeviceSyncFromUrl();
+      if (appliedLink) {
+        reloadAllLocalData();
+      }
+
+      const activeSettings = getSettings();
+      if (activeSettings.appsScriptUrl) {
+        const res = await syncAllFromRemote();
+        if (res.success) {
+          reloadAllLocalData();
+        }
+      }
+
+      const integrity = await syncAllClassesWithData();
+      if (integrity.studentsSynced > 0 || integrity.journalsSynced > 0) {
         setStudents(getStudents());
         setJournals(getJournals());
       }
-    });
+    };
+
+    void initSyncAndIntegrity();
   }, []);
+
+  // Cloud Firestore session bootstrap & cross-device listener when signed in with Google
+  const uid = user?.uid;
+  const emailVerified = Boolean(user?.emailVerified);
+  useEffect(() => {
+    if (!authReady) return;
+    if (!uid || !emailVerified || !user) {
+      resetCloudSessionCache();
+      return;
+    }
+
+    let cancelled = false;
+    setSyncStatus({
+      isSyncing: true,
+      statusText: 'Menyambungkan data akun Google Anda...',
+      isError: false,
+    });
+
+    void initializeCloudSession(user)
+      .then(async (outcome) => {
+        if (cancelled) return;
+        reloadAllLocalData();
+        const integrity = await syncAllClassesWithData();
+        if (integrity.studentsSynced > 0 || integrity.journalsSynced > 0) {
+          reloadAllLocalData();
+        }
+        setSyncStatus({
+          isSyncing: false,
+          statusText:
+            outcome === 'bootstrapped'
+              ? 'Data Perangkat Diunggah ke Akun Google'
+              : 'Tersinkron Otomatis ke Akun Google',
+          isError: false,
+          lastSyncTime: new Date().toLocaleTimeString('id-ID'),
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSyncStatus({
+          isSyncing: false,
+          statusText: 'Gagal menyambungkan ke Cloud',
+          isError: true,
+        });
+      });
+
+    const unsubscribeRemote = subscribeToRemoteSyncSignal(uid, () => {
+      reloadAllLocalData();
+      setSyncStatus({
+        isSyncing: false,
+        statusText: 'Diperbarui otomatis dari perangkat lain',
+        isError: false,
+        lastSyncTime: new Date().toLocaleTimeString('id-ID'),
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribeRemote();
+    };
+  }, [authReady, uid, emailVerified, user]);
 
   // Reload all states from storage helper
   const reloadAllLocalData = () => {
@@ -171,12 +260,33 @@ export default function App() {
     setReflections(getReflections());
   };
 
-  // Sync with remote Apps Script
+  // Sync with Cloud & optional Apps Script
   const handleManualSync = async () => {
-    const res = await syncAllFromRemote();
+    if (user && user.emailVerified) {
+      const cloudRes = await forcePullCloudDataToLocal();
+      if (cloudRes.success) {
+        reloadAllLocalData();
+      }
+    }
+    const activeSettings = getSettings();
+    if (activeSettings.appsScriptUrl) {
+      const res = await syncAllFromRemote();
+      if (res.success) {
+        reloadAllLocalData();
+      }
+    }
+  };
+
+  const handleForcePushCloud = async () => {
+    return await forcePushLocalDataToCloud();
+  };
+
+  const handleForcePullCloud = async () => {
+    const res = await forcePullCloudDataToLocal();
     if (res.success) {
       reloadAllLocalData();
     }
+    return res;
   };
 
   // Entity Handlers
@@ -356,7 +466,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex transition-colors duration-200">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex print:block print:bg-white print:text-slate-900 transition-colors duration-200">
       {/* Sidebar Navigation */}
       <Sidebar
         currentMenu={currentMenu}
@@ -370,7 +480,7 @@ export default function App() {
 
       {/* Main Content Area */}
       <div
-        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out ${
+        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out print:block print:pl-0 ${
           isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-72'
         }`}
       >
@@ -387,6 +497,65 @@ export default function App() {
 
         {/* Viewport Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          {authError && (
+            <div className="mb-4 no-print flex items-start justify-between gap-3 p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 text-xs">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                <span>{authError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={clearAuthError}
+                className="p-1 rounded-md hover:bg-rose-100 dark:hover:bg-rose-900/50"
+                aria-label="Tutup pesan"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {authReady && !user && !hideCloudBanner && (
+            <div className="mb-5 no-print rounded-xl border border-blue-200 dark:border-blue-900/70 bg-blue-50/80 dark:bg-blue-950/30 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="p-2 rounded-lg bg-blue-600 text-white shrink-0">
+                  <Cloud className="w-4 h-4" />
+                </div>
+                <div className="space-y-0.5">
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                    Sambungkan HP &amp; Laptop Otomatis (Data Aman Per Guru)
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Klik <strong>Masuk Google</strong> agar semua data kelas, murid, absensi, dan nilai tersimpan aman di akun Anda sendiri dan langsung muncul saat dibuka di HP maupun Laptop.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isSigningIn}
+                  onClick={() => void signInWithGoogle()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold shadow-2xs transition-colors"
+                >
+                  {isSigningIn ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <LogIn className="w-3.5 h-3.5" />
+                  )}
+                  {isSigningIn ? 'Menghubungkan...' : 'Masuk dengan Google'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHideCloudBanner(true)}
+                  className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                  title="Tutup info ini sementara"
+                  aria-label="Tutup banner sinkronisasi"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {currentMenu === 'dashboard' && (
             <DashboardView
               settings={settings}
@@ -613,6 +782,8 @@ export default function App() {
               onDeleteClass={handleDeleteClass}
               onSavePeriods={handleSavePeriods}
               onSyncAllClasses={handleSyncAllClasses}
+              onForcePushCloud={handleForcePushCloud}
+              onForcePullCloud={handleForcePullCloud}
             />
           )}
         </main>

@@ -14,6 +14,11 @@
   }
 }
 
+@page {
+  size: A4;
+  margin: 3cm 2.5cm 3cm 2.5cm;
+}
+
 @media print {
   /* Hide sidebar, top navigation, non-printable action bars, and modal controls */
   aside,
@@ -25,31 +30,116 @@
     display: none !important;
   }
 
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  html,
   body {
-    background: white !important;
-    color: black !important;
-    font-size: 11pt !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10pt !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #root,
+  main,
+  .printable-area,
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .overflow-auto,
+  .overflow-hidden {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
   }
 
   main {
     padding: 0 !important;
     margin: 0 !important;
     width: 100% !important;
-  }
-
-  .print-only {
-    display: block !important;
-  }
-
-  .print-page-break {
-    page-break-after: always;
+    max-width: none !important;
   }
 
   .printable-area {
     box-shadow: none !important;
     border: none !important;
     padding: 0 !important;
+    margin: 0 !important;
     width: 100% !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  /* Reset sticky columns/headers so table headers repeat cleanly across page breaks */
+  table .sticky,
+  thead .sticky,
+  tbody .sticky,
+  tfoot .sticky {
+    position: static !important;
+    left: auto !important;
+    right: auto !important;
+    top: auto !important;
+    box-shadow: none !important;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  tbody {
+    display: table-row-group !important;
+  }
+
+  tfoot {
+    display: table-row-group !important;
+  }
+
+  tr,
+  thead th {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-page-break,
+  .page-break-after {
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  .report-sub-section {
+    break-inside: auto;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+
+  .report-sub-section + .report-sub-section {
+    break-before: page !important;
+    page-break-before: always !important;
   }
 }
 

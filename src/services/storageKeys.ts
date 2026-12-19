@@ -1,0 +1,15 @@
+export const STORAGE_KEYS = {
+  SETTINGS: 'agd_settings',
+  CLASSES: 'agd_classes',
+  PERIODS: 'agd_periods',
+  STUDENTS: 'agd_students',
+  SCHEDULES: 'agd_schedules',
+  ATTENDANCE: 'agd_attendance',
+  JOURNALS: 'agd_journals',
+  KNOWLEDGE: 'agd_knowledge',
+  SKILLS: 'agd_skills',
+  ATTITUDES: 'agd_attitudes',
+  MENTORING: 'agd_mentoring',
+  REFLECTIONS: 'agd_reflections',
+  LAST_SYNC: 'agd_last_sync',
+} as const;

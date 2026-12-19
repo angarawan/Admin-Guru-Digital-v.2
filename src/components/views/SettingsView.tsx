@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Settings,
   Save,
@@ -27,6 +27,11 @@ import {
   FileImage,
   Info,
   FileSpreadsheet,
+  LogIn,
+  LogOut,
+  ShieldCheck,
+  CloudUpload,
+  CloudDownload,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -41,8 +46,10 @@ import {
   saveExternalSheetUrl,
   toGoogleSpreadsheetOpenUrl,
 } from '../../services/googleSheetClient';
+import { buildCrossDeviceSyncLink } from '../../services/storage';
 import { Modal } from '../ui/Modal';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 import { PWAInstallButton } from '../ui/PWAInstallModal';
 
 interface SettingsViewProps {
@@ -54,6 +61,8 @@ interface SettingsViewProps {
   onDeleteClass: (id: string) => Promise<void>;
   onSavePeriods: (periods: PeriodTime[]) => Promise<void>;
   onSyncAllClasses?: () => Promise<{ studentsSynced: number; journalsSynced: number }>;
+  onForcePushCloud?: () => Promise<{ success: boolean; message: string }>;
+  onForcePullCloud?: () => Promise<{ success: boolean; message: string }>;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -65,8 +74,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onDeleteClass,
   onSavePeriods,
   onSyncAllClasses,
+  onForcePushCloud,
+  onForcePullCloud,
 }) => {
   const { isDarkMode, toggleDarkMode, setDarkMode } = useTheme();
+  const { user, isSigningIn, signInWithGoogle, signOutUser } = useAuth();
+  const [cloudActionStatus, setCloudActionStatus] = useState<{ message: string; isError: boolean } | null>(null);
+  const [isCloudBusy, setIsCloudBusy] = useState(false);
 
   // Tab within Settings
   const [activeTab, setActiveTab] = useState<'umum' | 'kelas_jam' | 'gas_setup'>('umum');
@@ -106,6 +120,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     status: 'idle' | 'success' | 'error';
     message: string;
   }>({ status: 'idle', message: '' });
+  const [copiedSyncLink, setCopiedSyncLink] = useState(false);
+  const [syncLinkPreview, setSyncLinkPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFormData((prev) => ({ ...prev, ...settings, darkMode: isDarkMode }));
+  }, [settings, isDarkMode]);
+
+  const handleCopySyncLink = async () => {
+    const link = buildCrossDeviceSyncLink(formData);
+    setSyncLinkPreview(link);
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedSyncLink(true);
+      setTimeout(() => setCopiedSyncLink(false), 3500);
+    } catch {
+      setCopiedSyncLink(false);
+    }
+  };
 
   // Logo Input Mode (Upload File vs Isi URL)
   const [logoInputMode, setLogoInputMode] = useState<'upload' | 'url'>('upload');
@@ -454,7 +486,149 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* TAB 1: UMUM / PROFIL & TEMA */}
       {activeTab === 'umum' && (
-        <form onSubmit={handleSaveGeneral} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs p-6 space-y-6">
+        <div className="space-y-5">
+          {/* Cloud Account & Auto-Sync Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-blue-200 dark:border-blue-900/60 shadow-2xs p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  Akun Guru &amp; Sinkronisasi Otomatis (HP ↔ Laptop)
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Simpan seluruh data Anda ke Cloud secara otomatis. Aman dipakai banyak guru karena setiap guru memiliki ruang data terpisah sesuai akun Google masing-masing.
+                </p>
+              </div>
+              {user && user.emailVerified ? (
+                <button
+                  type="button"
+                  onClick={() => void signOutUser()}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 text-xs font-semibold shrink-0"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Keluar / Ganti Akun
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isSigningIn}
+                  onClick={() => void signInWithGoogle()}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold shadow-2xs shrink-0"
+                >
+                  {isSigningIn ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
+                  {isSigningIn ? 'Menghubungkan...' : 'Masuk dengan Google'}
+                </button>
+              )}
+            </div>
+
+            {user && user.emailVerified ? (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60">
+                  <div className="flex items-center gap-3">
+                    {user.photoURL ? (
+                      <img
+                        src={user.photoURL}
+                        alt={user.displayName || 'Foto Profil'}
+                        className="w-10 h-10 rounded-lg object-cover border border-emerald-200"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-sm">
+                        {(user.displayName || user.email || 'G')[0].toUpperCase()}
+                      </div>
+                    )}
+                    <div>
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                        {user.displayName || 'Guru Pengajar'}
+                      </p>
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
+                        {user.email} · Sinkronisasi Cloud Aktif
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onForcePullCloud && (
+                      <button
+                        type="button"
+                        disabled={isCloudBusy}
+                        onClick={async () => {
+                          setIsCloudBusy(true);
+                          setCloudActionStatus(null);
+                          const res = await onForcePullCloud();
+                          setCloudActionStatus({ message: res.message, isError: !res.success });
+                          setIsCloudBusy(false);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs font-semibold disabled:opacity-50"
+                      >
+                        <CloudDownload className="w-3.5 h-3.5 text-blue-600" />
+                        Tarik Data dari Cloud
+                      </button>
+                    )}
+                    {onForcePushCloud && (
+                      <button
+                        type="button"
+                        disabled={isCloudBusy}
+                        onClick={async () => {
+                          setIsCloudBusy(true);
+                          setCloudActionStatus(null);
+                          const res = await onForcePushCloud();
+                          setCloudActionStatus({ message: res.message, isError: !res.success });
+                          setIsCloudBusy(false);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-50"
+                      >
+                        <CloudUpload className="w-3.5 h-3.5" />
+                        Cadangkan Data Perangkat Ini
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {cloudActionStatus && (
+                  <div
+                    className={`p-3 rounded-lg border text-xs font-medium flex items-center gap-2 ${
+                      cloudActionStatus.isError
+                        ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 text-rose-700 dark:text-rose-300'
+                        : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 text-emerald-700 dark:text-emerald-300'
+                    }`}
+                  >
+                    {cloudActionStatus.isError ? (
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    )}
+                    <span>{cloudActionStatus.message}</span>
+                  </div>
+                )}
+
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <strong>Cara pakai di HP &amp; Laptop:</strong> Buka link aplikasi ini di perangkat lain (misalnya HP), lalu klik <strong>Masuk Google</strong> dengan email <strong>{user.email}</strong>. Semua kelas, murid, absensi, jurnal, dan nilai akan otomatis tersambung tanpa perlu setting ulang.
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-1">
+                  <span className="font-bold text-blue-700 dark:text-blue-400">1. Masuk di Laptop</span>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    Klik tombol <strong>Masuk dengan Google</strong> di atas lalu pilih akun Gmail / Belajar.id Anda.
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-1">
+                  <span className="font-bold text-blue-700 dark:text-blue-400">2. Masuk di HP (Akun Sama)</span>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    Buka aplikasi ini di Chrome/Safari HP dan masuk dengan akun Google yang sama — semua data langsung terhubung otomatis.
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-1">
+                  <span className="font-bold text-blue-700 dark:text-blue-400">3. Aman Banyak Guru</span>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    Jika guru lain ikut memakai aplikasi ini, masing-masing tinggal login dengan akun Google sendiri sehingga data tidak bercampur.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <form onSubmit={handleSaveGeneral} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs p-6 space-y-6">
           {/* Theme Preferences Card */}
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-3">
             <div className="flex items-center justify-between">
@@ -808,6 +982,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
         </form>
+        </div>
       )}
 
       {/* TAB 2: KELAS & JAM PELAJARAN 0-10 */}
@@ -1223,6 +1398,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </button>
               </div>
             </div>
+          </div>
+
+          {/* Cross-Device Pairing Box (HP <-> Laptop Auto Connect) */}
+          <div className="bg-blue-50/70 dark:bg-blue-950/30 rounded-xl border border-blue-200 dark:border-blue-800/70 p-5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="p-2 rounded-lg bg-blue-600 text-white shrink-0">
+                  <Smartphone className="w-4 h-4" />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">
+                    Hubungkan HP &amp; Laptop Tanpa Setting Ulang
+                  </h4>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Pengaturan &amp; URL Spreadsheet tersimpan di browser masing-masing perangkat. Klik tombol di kanan untuk menyalin <strong>Link Sinkronisasi Perangkat</strong>, lalu buka link tersebut <strong>satu kali</strong> di browser HP/Laptop lain agar pengaturan &amp; data Google Spreadsheet langsung tersambung otomatis setiap kali dibuka.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopySyncLink}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs shrink-0 cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                {copiedSyncLink ? 'Link Tersalin!' : 'Salin Link Hubungkan HP / Laptop'}
+              </button>
+            </div>
+            {syncLinkPreview && (
+              <div className="pt-2 border-t border-blue-200/70 dark:border-blue-800/60">
+                <input
+                  type="text"
+                  readOnly
+                  value={syncLinkPreview}
+                  onFocus={(e) => e.target.select()}
+                  className="w-full text-[11px] font-mono px-3 py-1.5 rounded-lg border border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200"
+                />
+              </div>
+            )}
           </div>
 
           {/* Step-by-Step Deployment Guide Box (Section 1 & 19) */}

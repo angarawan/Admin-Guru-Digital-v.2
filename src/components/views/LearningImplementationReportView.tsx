@@ -280,21 +280,10 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
       </div>
 
       {/* Printable Report Document Container */}
-      <div className="bg-white text-slate-900 shadow-xl rounded-2xl p-6 sm:p-10 border border-slate-200 print:border-none print:shadow-none print:p-0 print:rounded-none font-sans">
-        {/* Kop Sekolah untuk bagian isi saat tidak menampilkan cover */}
-        {activeTab !== 'all' && activeTab !== 'cover' && (
-          <div className="mb-6">
-            <img
-              src="/assets/kop_sekolah.png"
-              alt="Kop Sekolah SMA Negeri 1 Tejakula"
-              className="w-full max-w-4xl mx-auto h-auto object-contain block"
-            />
-          </div>
-        )}
-
+      <div className="printable-area bg-white text-slate-900 shadow-xl rounded-2xl p-6 sm:p-10 border border-slate-200 print:border-none print:shadow-none print:p-0 print:rounded-none font-sans">
         {/* ======================= BAGIAN 1: COVER RESMI ======================= */}
         {(activeTab === 'all' || activeTab === 'cover') && (
-          <section className="min-h-[920px] flex flex-col justify-between p-8 sm:p-12 border-4 border-double border-slate-800 rounded-xl mb-12 print:mb-0 print:min-h-screen print:border-4 print:border-double print:border-slate-900 page-break-after">
+          <section className="report-sub-section min-h-[920px] flex flex-col justify-between p-8 sm:p-12 border-4 border-double border-slate-800 rounded-xl mb-12 print:mb-0 print:min-h-[22.5cm] print:p-6 print:rounded-none print:border-4 print:border-double print:border-slate-900">
             {/* Kop Sekolah Resmi */}
             <div className="pb-4">
               <img
@@ -305,7 +294,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
             </div>
 
             {/* Judul Laporan */}
-            <div className="text-center my-12 space-y-4">
+            <div className="text-center my-8 sm:my-12 print:my-6 space-y-4">
               <div className="inline-block px-4 py-1.5 bg-slate-100 border border-slate-400 rounded-md text-xs font-bold uppercase tracking-widest text-slate-800">
                 DOKUMEN RESMI PORTOFOLIO GURU
               </div>
@@ -325,7 +314,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
             </div>
 
             {/* Identitas Penyusun & Pengesahan */}
-            <div className="bg-slate-50 border border-slate-300 rounded-lg p-6 max-w-xl mx-auto w-full space-y-3 text-xs">
+            <div className="bg-slate-50 border border-slate-300 rounded-lg p-6 print:p-4 max-w-xl mx-auto w-full space-y-3 print:space-y-2 text-xs">
               <div className="grid grid-cols-3 gap-2">
                 <span className="font-bold text-slate-600">Mata Pelajaran</span>
                 <span className="col-span-2 font-bold text-slate-900">
@@ -365,8 +354,8 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
             </div>
 
             {/* Footer Cover */}
-            <div className="text-center pt-8 text-xs font-semibold text-slate-600 border-t border-slate-300">
-              KEMENTERIAN PENDIDIKAN, KEBUDAYAAN, RISET, DAN TEKNOLOGI
+            <div className="text-center pt-6 text-xs font-semibold text-slate-600 border-t border-slate-300">
+              KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH
               <br />
               REPUBLIK INDONESIA
             </div>
@@ -375,64 +364,71 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
 
         {/* ======================= BAGIAN 2: JURNAL MENGAJAR ======================= */}
         {(activeTab === 'all' || activeTab === 'jurnal') && (
-          <section className="mb-12 page-break-after">
-            <div className="border-b-2 border-slate-900 pb-3 mb-4 flex items-center justify-between">
+          <section className="report-sub-section mb-12 print:mb-0">
+            <div className="mb-4">
+              <img
+                src="/assets/kop_sekolah.png"
+                alt="Kop Sekolah SMA Negeri 1 Tejakula"
+                className="w-full max-w-4xl mx-auto h-auto object-contain block"
+              />
+            </div>
+            <div className="border-b-2 border-slate-900 pb-3 mb-4 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-base sm:text-lg font-black uppercase text-slate-900">
                   I. JURNAL PELAKSANAAN MENGAJAR GURU
                 </h2>
                 <p className="text-xs text-slate-600">
-                  Mata Pelajaran: {settings.subject} • Kelas: {selectedClassName} • Semester: {selectedSemester}
+                  Mata Pelajaran: {settings.subject} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear}
                 </p>
               </div>
-              <span className="text-xs font-bold px-2.5 py-1 bg-slate-100 border border-slate-300 rounded text-slate-800">
+              <span className="text-xs font-bold px-2.5 py-1 bg-slate-100 border border-slate-300 rounded text-slate-800 shrink-0">
                 Total: {filteredJournals.length} Pertemuan
               </span>
             </div>
 
             {filteredJournals.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-[11px] border-collapse border border-slate-800">
+                <table className="w-full text-[11px] print:text-[8.5px] print:leading-snug border-collapse border border-slate-800">
                   <thead>
                     <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800">
-                      <th className="border border-slate-800 px-2 py-2 text-center w-8">No</th>
-                      <th className="border border-slate-800 px-2 py-2 text-left w-24">Tanggal & Hari</th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-16">Kelas</th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-14">Jam Ke-</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left w-48">Materi Pokok PJOK</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">
-                        Kegiatan Pembelajaran (Pemanasan, Inti, Pendinginan)
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-8 print:w-auto">No</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-24 print:w-auto">Tanggal & Hari</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-16 print:w-auto">Kelas</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-14 print:w-auto">Jam Ke-</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left w-48 print:w-auto">Materi Pokok</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">
+                        Kegiatan Pembelajaran
                       </th>
-                      <th className="border border-slate-800 px-2 py-2 text-left w-36">Hasil & Capaian Belajar</th>
-                      <th className="border border-slate-800 px-2 py-2 text-left w-36">Refleksi & Tindak Lanjut</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-36 print:w-auto">Hasil & Capaian</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-36 print:w-auto">Refleksi & Tindak Lanjut</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredJournals.map((j, idx) => (
                       <tr key={j.id} className="align-top hover:bg-slate-50/50">
-                        <td className="border border-slate-800 px-2 py-2 text-center font-bold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-bold">
                           {idx + 1}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1">
                           <div className="font-bold">{formatIndoDate(j.date)}</div>
-                          <div className="text-[10px] text-slate-500">{j.day}</div>
+                          <div className="text-[10px] print:text-[8px] text-slate-500">{j.day}</div>
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center font-semibold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-semibold">
                           {getClassName(j.className || j.classId)}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center font-mono">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-mono">
                           {j.periodStart} - {j.periodEnd}
                         </td>
-                        <td className="border border-slate-800 px-3 py-2 font-semibold whitespace-pre-line text-slate-900">
+                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 font-semibold whitespace-pre-line text-slate-900">
                           {j.topic}
                         </td>
-                        <td className="border border-slate-800 px-3 py-2 whitespace-pre-line text-slate-800 leading-relaxed">
+                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 whitespace-pre-line text-slate-800 leading-relaxed">
                           {j.activities || '-'}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-slate-700 whitespace-pre-line">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-slate-700 whitespace-pre-line">
                           {j.results || '-'}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-slate-700 whitespace-pre-line">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-slate-700 whitespace-pre-line">
                           {j.reflection && <div><strong>Refleksi:</strong> {j.reflection}</div>}
                           {j.followUp && <div className="mt-1"><strong>Tindak Lanjut:</strong> {j.followUp}</div>}
                           {!j.reflection && !j.followUp && '-'}
@@ -452,49 +448,56 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
 
         {/* ======================= BAGIAN 3: ABSENSI MURID ======================= */}
         {(activeTab === 'all' || activeTab === 'absensi') && (
-          <section className="mb-12 page-break-after">
-            <div className="border-b-2 border-slate-900 pb-3 mb-4 flex items-center justify-between">
+          <section className="report-sub-section mb-12 print:mb-0">
+            <div className="mb-4">
+              <img
+                src="/assets/kop_sekolah.png"
+                alt="Kop Sekolah SMA Negeri 1 Tejakula"
+                className="w-full max-w-4xl mx-auto h-auto object-contain block"
+              />
+            </div>
+            <div className="border-b-2 border-slate-900 pb-3 mb-4 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-base sm:text-lg font-black uppercase text-slate-900">
                   II. REKAPITULASI ABSENSI KEHADIRAN MURID
                 </h2>
                 <p className="text-xs text-slate-600">
-                  Mata Pelajaran: {settings.subject} • Kelas: {selectedClassName} • Semester: {selectedSemester}
+                  Mata Pelajaran: {settings.subject} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear}
                 </p>
               </div>
-              <span className="text-xs font-bold px-2.5 py-1 bg-slate-100 border border-slate-300 rounded text-slate-800">
+              <span className="text-xs font-bold px-2.5 py-1 bg-slate-100 border border-slate-300 rounded text-slate-800 shrink-0">
                 Total: {studentAttendanceStats.length} Siswa
               </span>
             </div>
 
             {studentAttendanceStats.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-[11px] border-collapse border border-slate-800">
+                <table className="w-full text-[11px] print:text-[9px] border-collapse border border-slate-800">
                   <thead>
                     <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800">
-                      <th className="border border-slate-800 px-2 py-2 text-center w-8">No</th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-24">NISN</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Nama Murid</th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-12">L/P</th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-16">Kelas</th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-12 bg-emerald-50 text-emerald-800">
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-8 print:w-auto">No</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-24 print:w-auto">NISN</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Nama Murid</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-12 print:w-auto">L/P</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-16 print:w-auto">Kelas</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-12 print:w-auto bg-emerald-50 text-emerald-800">
                         H
                       </th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-12 bg-amber-50 text-amber-800">
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-12 print:w-auto bg-amber-50 text-amber-800">
                         S
                       </th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-12 bg-blue-50 text-blue-800">
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-12 print:w-auto bg-blue-50 text-blue-800">
                         I
                       </th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-12 bg-rose-50 text-rose-800">
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-12 print:w-auto bg-rose-50 text-rose-800">
                         A
                       </th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-12 bg-purple-50 text-purple-800">
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-12 print:w-auto bg-purple-50 text-purple-800">
                         T
                       </th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-16 font-mono">Total</th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-20 font-bold">% Hadir</th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-24">Status</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-16 print:w-auto font-mono">Total</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-20 print:w-auto font-bold">% Hadir</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-24 print:w-auto">Status</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -502,43 +505,43 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                       const isHighAttendance = st.percent >= 85;
                       return (
                         <tr key={st.id} className="hover:bg-slate-50/50">
-                          <td className="border border-slate-800 px-2 py-1.5 text-center font-bold">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-bold">
                             {idx + 1}
                           </td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center font-mono text-[10px]">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono text-[10px] print:text-[8.5px]">
                             {st.nisn || '-'}
                           </td>
-                          <td className="border border-slate-800 px-3 py-1.5 font-bold text-slate-900">
+                          <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 font-bold text-slate-900">
                             {st.name}
                           </td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center font-semibold">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-semibold">
                             {st.gender}
                           </td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center">
                             {getClassName(st.classId)}
                           </td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center font-mono font-bold text-emerald-700 bg-emerald-50/30">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono font-bold text-emerald-700 bg-emerald-50/30">
                             {st.hadir}
                           </td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center font-mono font-bold text-amber-700 bg-amber-50/30">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono font-bold text-amber-700 bg-amber-50/30">
                             {st.sakit}
                           </td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center font-mono font-bold text-blue-700 bg-blue-50/30">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono font-bold text-blue-700 bg-blue-50/30">
                             {st.izin}
                           </td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center font-mono font-bold text-rose-700 bg-rose-50/30">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono font-bold text-rose-700 bg-rose-50/30">
                             {st.alpa}
                           </td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center font-mono font-bold text-purple-700 bg-purple-50/30">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono font-bold text-purple-700 bg-purple-50/30">
                             {st.terlambat}
                           </td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center font-mono font-bold">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono font-bold">
                             {st.total}
                           </td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center font-mono font-bold">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono font-bold">
                             {st.percent}%
                           </td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center text-[10px] font-bold">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center text-[10px] print:text-[8.5px] font-bold">
                             <span
                               className={`px-1.5 py-0.5 rounded ${
                                 isHighAttendance
@@ -565,61 +568,68 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
 
         {/* ======================= BAGIAN 4: JURNAL PENDAMPINGAN ======================= */}
         {(activeTab === 'all' || activeTab === 'pendampingan') && (
-          <section className="mb-12 page-break-after">
-            <div className="border-b-2 border-slate-900 pb-3 mb-4 flex items-center justify-between">
+          <section className="report-sub-section mb-12 print:mb-0">
+            <div className="mb-4">
+              <img
+                src="/assets/kop_sekolah.png"
+                alt="Kop Sekolah SMA Negeri 1 Tejakula"
+                className="w-full max-w-4xl mx-auto h-auto object-contain block"
+              />
+            </div>
+            <div className="border-b-2 border-slate-900 pb-3 mb-4 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-base sm:text-lg font-black uppercase text-slate-900">
                   III. JURNAL PENDAMPINGAN DAN BIMBINGAN SISWA
                 </h2>
                 <p className="text-xs text-slate-600">
-                  Catatan pembinaan fisik, kesehatan, remedial teknik, dan pendampingan individual peserta didik.
+                  Catatan pembinaan fisik, kesehatan, remedial teknik, dan pendampingan individual peserta didik • Kelas: {selectedClassName} • Semester: {selectedSemester}
                 </p>
               </div>
-              <span className="text-xs font-bold px-2.5 py-1 bg-slate-100 border border-slate-300 rounded text-slate-800">
+              <span className="text-xs font-bold px-2.5 py-1 bg-slate-100 border border-slate-300 rounded text-slate-800 shrink-0">
                 Total: {filteredMentoring.length} Catatan
               </span>
             </div>
 
             {filteredMentoring.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-[11px] border-collapse border border-slate-800">
+                <table className="w-full text-[11px] print:text-[8.5px] print:leading-snug border-collapse border border-slate-800">
                   <thead>
                     <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800">
-                      <th className="border border-slate-800 px-2 py-2 text-center w-8">No</th>
-                      <th className="border border-slate-800 px-2 py-2 text-left w-24">Tanggal</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left w-36">Nama Siswa</th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-16">Kelas</th>
-                      <th className="border border-slate-800 px-2 py-2 text-left w-28">Kategori Kasus</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Permasalahan / Kendala Siswa</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Bentuk Bimbingan & Solusi Guru</th>
-                      <th className="border border-slate-800 px-2 py-2 text-left w-32">Hasil & Tindak Lanjut</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-8 print:w-auto">No</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-24 print:w-auto">Tanggal</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left w-36 print:w-auto">Nama Siswa</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-16 print:w-auto">Kelas</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-28 print:w-auto">Kategori Kasus</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Permasalahan / Kendala Siswa</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Bentuk Bimbingan & Solusi Guru</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-32 print:w-auto">Hasil & Tindak Lanjut</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredMentoring.map((m, idx) => (
                       <tr key={m.id} className="align-top hover:bg-slate-50/50">
-                        <td className="border border-slate-800 px-2 py-2 text-center font-bold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-bold">
                           {idx + 1}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 font-medium">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 font-medium">
                           {formatIndoDate(m.date)}
                         </td>
-                        <td className="border border-slate-800 px-3 py-2 font-bold text-slate-900">
+                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 font-bold text-slate-900">
                           {m.studentName}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center font-semibold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-semibold">
                           {getClassName(m.classId)}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 font-bold text-slate-700">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 font-bold text-slate-700">
                           {m.problemType || 'Umum'}
                         </td>
-                        <td className="border border-slate-800 px-3 py-2 text-slate-800 whitespace-pre-line leading-relaxed">
+                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-slate-800 whitespace-pre-line leading-relaxed">
                           {m.problemDescription}
                         </td>
-                        <td className="border border-slate-800 px-3 py-2 text-slate-800 whitespace-pre-line leading-relaxed">
+                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-slate-800 whitespace-pre-line leading-relaxed">
                           {m.mentoringSteps}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-slate-700 whitespace-pre-line">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-slate-700 whitespace-pre-line">
                           {m.mutualAgreement || m.followUp || m.status || '-'}
                         </td>
                       </tr>
@@ -637,71 +647,78 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
 
         {/* ======================= BAGIAN 5: KARTU REFLEKSI ======================= */}
         {(activeTab === 'all' || activeTab === 'refleksi') && (
-          <section className="mb-12 page-break-after">
-            <div className="border-b-2 border-slate-900 pb-3 mb-4 flex items-center justify-between">
+          <section className="report-sub-section mb-12 print:mb-0">
+            <div className="mb-4">
+              <img
+                src="/assets/kop_sekolah.png"
+                alt="Kop Sekolah SMA Negeri 1 Tejakula"
+                className="w-full max-w-4xl mx-auto h-auto object-contain block"
+              />
+            </div>
+            <div className="border-b-2 border-slate-900 pb-3 mb-4 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-base sm:text-lg font-black uppercase text-slate-900">
                   IV. KARTU REFLEKSI PEMBELAJARAN
                 </h2>
                 <p className="text-xs text-slate-600">
-                  Umpan balik proses belajar, pemahaman materi gerak, kesulitan siswa, dan catatan evaluasi guru.
+                  Umpan balik proses belajar, pemahaman materi gerak, kesulitan siswa, dan catatan evaluasi guru • Kelas: {selectedClassName} • Semester: {selectedSemester}
                 </p>
               </div>
-              <span className="text-xs font-bold px-2.5 py-1 bg-slate-100 border border-slate-300 rounded text-slate-800">
+              <span className="text-xs font-bold px-2.5 py-1 bg-slate-100 border border-slate-300 rounded text-slate-800 shrink-0">
                 Total: {filteredReflections.length} Refleksi
               </span>
             </div>
 
             {filteredReflections.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-[11px] border-collapse border border-slate-800">
+                <table className="w-full text-[11px] print:text-[8.5px] print:leading-snug border-collapse border border-slate-800">
                   <thead>
                     <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800">
-                      <th className="border border-slate-800 px-2 py-2 text-center w-8">No</th>
-                      <th className="border border-slate-800 px-2 py-2 text-left w-24">Tanggal</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left w-36">Nama Siswa</th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-16">Kelas</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left w-36">Materi PJOK</th>
-                      <th className="border border-slate-800 px-2 py-2 text-center w-20">Emosi / Respon</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Hal yang Dipahami & Diminati</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Kendala & Perbaikan Siswa</th>
-                      <th className="border border-slate-800 px-2 py-2 text-left w-36">Catatan & Umpan Balik Guru</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-8 print:w-auto">No</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-24 print:w-auto">Tanggal</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left w-36 print:w-auto">Nama Siswa</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-16 print:w-auto">Kelas</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left w-36 print:w-auto">Materi PJOK</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-20 print:w-auto">Respon</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Hal yang Dipahami & Diminati</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Kendala & Perbaikan Siswa</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-36 print:w-auto">Catatan & Umpan Balik Guru</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredReflections.map((r, idx) => (
                       <tr key={r.id} className="align-top hover:bg-slate-50/50">
-                        <td className="border border-slate-800 px-2 py-2 text-center font-bold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-bold">
                           {idx + 1}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 font-medium">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 font-medium">
                           {formatIndoDate(r.date)}
                         </td>
-                        <td className="border border-slate-800 px-3 py-2 font-bold text-slate-900">
+                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 font-bold text-slate-900">
                           {r.studentName}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center font-semibold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-semibold">
                           {getClassName(r.classId)}
                         </td>
-                        <td className="border border-slate-800 px-3 py-2 font-semibold text-slate-900">
+                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 font-semibold text-slate-900">
                           {r.topic}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center">
-                          <span className="font-bold text-[10px] px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-800">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center">
+                          <span className="font-bold text-[10px] print:text-[8.5px] px-2 py-0.5 print:px-1 rounded bg-slate-100 border border-slate-300 text-slate-800">
                             {r.emotion || 'Senang'}
                           </span>
                         </td>
-                        <td className="border border-slate-800 px-3 py-2 text-slate-800 whitespace-pre-line leading-relaxed">
+                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-slate-800 whitespace-pre-line leading-relaxed">
                           {r.understood && <div><strong>Dipahami:</strong> {r.understood}</div>}
                           {r.interestingParts && <div className="mt-1"><strong>Menarik:</strong> {r.interestingParts}</div>}
                           {!r.understood && !r.interestingParts && '-'}
                         </td>
-                        <td className="border border-slate-800 px-3 py-2 text-slate-800 whitespace-pre-line leading-relaxed">
+                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-slate-800 whitespace-pre-line leading-relaxed">
                           {r.difficulties && <div><strong>Kesulitan:</strong> {r.difficulties}</div>}
                           {r.improvements && <div className="mt-1"><strong>Rencana Perbaikan:</strong> {r.improvements}</div>}
                           {!r.difficulties && !r.improvements && '-'}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-slate-700 whitespace-pre-line">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-slate-700 whitespace-pre-line">
                           {r.teacherNotes || '-'}
                         </td>
                       </tr>
@@ -719,23 +736,59 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
 
         {/* ======================= BAGIAN 6: LEMBAR PENGESAHAN ======================= */}
         {(activeTab === 'all' || activeTab === 'pengesahan') && (
-          <section className="pt-8">
-            <div className="border-t-2 border-slate-900 pt-6">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
+          <section className="report-sub-section pt-4 print:pt-0">
+            <div className="mb-4">
+              <img
+                src="/assets/kop_sekolah.png"
+                alt="Kop Sekolah SMA Negeri 1 Tejakula"
+                className="w-full max-w-4xl mx-auto h-auto object-contain block"
+              />
+            </div>
+            <div className="border-b-2 border-slate-900 pb-3 mb-6">
+              <h2 className="text-base sm:text-lg font-black uppercase text-slate-900">
+                V. LEMBAR PENGESAHAN LAPORAN PELAKSANAAN PEMBELAJARAN
+              </h2>
+              <p className="text-xs text-slate-600">
+                Mata Pelajaran: {settings.subject} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear}
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-50 border border-slate-200 rounded-lg p-4">
                 <div>
-                  <p className="text-xs text-slate-600">
-                    Dokumen ini disusun sebagai wujud pertanggungjawaban profesionalisme guru dan
-                    pelaporan keterlaksanaan kegiatan belajar mengajar PJOK.
+                  <p className="text-xs text-slate-700 leading-relaxed">
+                    Dokumen Laporan Pelaksanaan Pembelajaran ini disusun sebagai wujud pertanggungjawaban
+                    profesionalisme guru dan pelaporan keterlaksanaan kegiatan belajar mengajar PJOK.
                   </p>
                 </div>
-                <div className="text-right text-xs font-semibold text-slate-700">
+                <div className="text-left sm:text-right text-xs font-semibold text-slate-800 shrink-0">
                   Ditetapkan pada: {formatIndoDate(reportDate)}
                 </div>
               </div>
 
+              {/* Ringkasan Muatan Laporan */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="border border-slate-300 rounded-lg p-3 text-center">
+                  <div className="text-lg font-black text-slate-900 font-mono">{filteredJournals.length}</div>
+                  <div className="text-[11px] font-semibold text-slate-600">Jurnal Mengajar</div>
+                </div>
+                <div className="border border-slate-300 rounded-lg p-3 text-center">
+                  <div className="text-lg font-black text-slate-900 font-mono">{studentAttendanceStats.length}</div>
+                  <div className="text-[11px] font-semibold text-slate-600">Murid Terekspos Absensi</div>
+                </div>
+                <div className="border border-slate-300 rounded-lg p-3 text-center">
+                  <div className="text-lg font-black text-slate-900 font-mono">{filteredMentoring.length}</div>
+                  <div className="text-[11px] font-semibold text-slate-600">Catatan Pendampingan</div>
+                </div>
+                <div className="border border-slate-300 rounded-lg p-3 text-center">
+                  <div className="text-lg font-black text-slate-900 font-mono">{filteredReflections.length}</div>
+                  <div className="text-[11px] font-semibold text-slate-600">Kartu Refleksi</div>
+                </div>
+              </div>
+
               {/* Tanda Tangan */}
-              <div className="grid grid-cols-2 gap-8 sm:gap-16 pt-10 text-center text-xs">
-                <div className="space-y-16">
+              <div className="grid grid-cols-2 gap-8 sm:gap-16 pt-10 text-xs">
+                <div className="space-y-16 text-left">
                   <div>
                     <p className="font-semibold text-slate-700">Mengetahui,</p>
                     <p className="font-bold text-slate-900 uppercase">Kepala Sekolah</p>
@@ -750,10 +803,15 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                   </div>
                 </div>
 
-                <div className="space-y-16">
+                <div className="space-y-16 text-left justify-self-end min-w-[210px]">
                   <div>
-                    <p className="font-semibold text-slate-700">Guru Mata Pelajaran,</p>
-                    <p className="font-bold text-slate-900 uppercase">PJOK</p>
+                    <p className="font-semibold text-slate-700">
+                      {settings.schoolName ? `${settings.schoolName.split(' ').slice(-1)[0]}, ` : ''}
+                      {formatIndoDate(reportDate)}
+                    </p>
+                    <p className="font-bold text-slate-900 uppercase">
+                      Guru Mata Pelajaran {settings.subject || 'PJOK'}
+                    </p>
                   </div>
                   <div>
                     <p className="font-bold underline text-slate-900 text-sm">

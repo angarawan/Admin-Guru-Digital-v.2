@@ -1247,16 +1247,16 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
 
         {/* TAB 0: REKAP NILAI AKHIR (NO, NAMA, TP 1..N [PRAKTEK & FORMATIF], STS, SAS, KEHADIRAN, NILAI AKHIR, PREDIKAT, DESKRIPSI) */}
         {activeTab === 'akhir' && (
-          <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
-            <table className="w-full text-left text-xs text-slate-800 dark:text-slate-200 border-collapse">
-              <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider border-b border-slate-300 dark:border-slate-700">
+          <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg print:border-slate-800 print:rounded-none">
+            <table className="w-full text-left text-xs print:text-[8px] print:leading-snug text-slate-800 dark:text-slate-200 border-collapse">
+              <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] print:text-[8px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider border-b border-slate-300 dark:border-slate-700">
                 <tr className="border-b border-slate-200 dark:border-slate-700">
-                  <th rowSpan={2} className="py-2 px-2.5 text-center w-10 border-r border-slate-200 dark:border-slate-700 align-middle">
+                  <th rowSpan={2} className="py-2 px-2.5 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 align-middle">
                     No
                   </th>
                   <th
                     rowSpan={2}
-                    className="sticky left-0 z-20 bg-slate-100 dark:bg-slate-800 py-2 px-3 min-w-[165px] sm:min-w-[205px] border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)] align-middle"
+                    className="sticky left-0 z-20 bg-slate-100 dark:bg-slate-800 py-2 px-3 print:px-1.5 print:py-1 min-w-[165px] sm:min-w-[205px] print:min-w-0 border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)] align-middle"
                   >
                     Nama Murid
                   </th>
@@ -1265,49 +1265,49 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
                       key={tp.tpNumber}
                       colSpan={2}
                       title={`Praktek: ${tp.praktekTopic || '-'} | Formatif: ${tp.formatifTopic || '-'}`}
-                      className="py-1.5 px-2 text-center border-r border-slate-300 dark:border-slate-600 bg-indigo-50/60 dark:bg-indigo-950/30 text-indigo-900 dark:text-indigo-200"
+                      className="py-1.5 px-2 print:px-1 print:py-1 text-center border-r border-slate-300 dark:border-slate-600 bg-indigo-50/60 dark:bg-indigo-950/30 text-indigo-900 dark:text-indigo-200"
                     >
                       {tp.label}
                     </th>
                   ))}
                   <th
                     rowSpan={2}
-                    className="py-2 px-2.5 text-center w-20 border-r border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 align-middle"
+                    className="py-2 px-2.5 print:px-1 print:py-1 text-center w-20 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 align-middle"
                     title="Rata-rata seluruh TP (Bobot 60%)"
                   >
-                    Rata² TP<br /><span className="text-[9px] font-normal">(60%)</span>
+                    Rata² TP<br /><span className="text-[9px] print:text-[7px] font-normal">(60%)</span>
                   </th>
                   <th
                     rowSpan={2}
-                    className="py-2 px-2.5 text-center w-16 border-r border-slate-200 dark:border-slate-700 align-middle"
+                    className="py-2 px-2.5 print:px-1 print:py-1 text-center w-16 print:w-auto border-r border-slate-200 dark:border-slate-700 align-middle"
                     title="Sumatif Tengah Semester (Bobot 10%)"
                   >
-                    STS<br /><span className="text-[9px] font-normal">(10%)</span>
+                    STS<br /><span className="text-[9px] print:text-[7px] font-normal">(10%)</span>
                   </th>
                   <th
                     rowSpan={2}
-                    className="py-2 px-2.5 text-center w-16 border-r border-slate-200 dark:border-slate-700 align-middle"
+                    className="py-2 px-2.5 print:px-1 print:py-1 text-center w-16 print:w-auto border-r border-slate-200 dark:border-slate-700 align-middle"
                     title="Sumatif Akhir Semester (Bobot 20%)"
                   >
-                    SAS<br /><span className="text-[9px] font-normal">(20%)</span>
+                    SAS<br /><span className="text-[9px] print:text-[7px] font-normal">(20%)</span>
                   </th>
                   <th
                     rowSpan={2}
-                    className="py-2 px-2.5 text-center w-20 border-r border-slate-200 dark:border-slate-700 align-middle"
+                    className="py-2 px-2.5 print:px-1 print:py-1 text-center w-20 print:w-auto border-r border-slate-200 dark:border-slate-700 align-middle"
                     title="Nilai Kehadiran: [(H×1,00)+(S×0,90)+(I×0,80)+(A×0,00)] / Total Pertemuan × 100 (Bobot 10%)"
                   >
-                    Kehadiran<br /><span className="text-[9px] font-normal">(10%)</span>
+                    Kehadiran<br /><span className="text-[9px] print:text-[7px] font-normal">(10%)</span>
                   </th>
                   <th
                     rowSpan={2}
-                    className="py-2 px-2.5 text-center w-20 border-r border-slate-200 dark:border-slate-700 bg-blue-100/70 dark:bg-blue-950/50 text-blue-950 dark:text-blue-200 align-middle"
+                    className="py-2 px-2.5 print:px-1 print:py-1 text-center w-20 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-blue-100/70 dark:bg-blue-950/50 text-blue-950 dark:text-blue-200 align-middle"
                   >
                     Nilai Akhir
                   </th>
-                  <th rowSpan={2} className="py-2 px-2 text-center w-16 border-r border-slate-200 dark:border-slate-700 align-middle">
+                  <th rowSpan={2} className="py-2 px-2 print:px-1 print:py-1 text-center w-16 print:w-auto border-r border-slate-200 dark:border-slate-700 align-middle">
                     Predikat
                   </th>
-                  <th rowSpan={2} className="py-2 px-3 min-w-[260px] align-middle">
+                  <th rowSpan={2} className="py-2 px-3 print:px-1.5 print:py-1 min-w-[260px] print:min-w-0 align-middle">
                     Deskripsi Umpan Balik Positif
                   </th>
                 </tr>
@@ -1316,13 +1316,13 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
                     <React.Fragment key={`sub-${tp.tpNumber}`}>
                       <th
                         title={tp.praktekTopic || 'Nilai Praktek'}
-                        className="py-1.5 px-2 text-center w-16 text-[10px] border-r border-slate-200 dark:border-slate-700 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300"
+                        className="py-1.5 px-2 print:px-1 print:py-0.5 text-center w-16 print:w-auto text-[10px] print:text-[7.5px] border-r border-slate-200 dark:border-slate-700 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300"
                       >
                         Praktek
                       </th>
                       <th
                         title={tp.formatifTopic || 'Nilai Formatif'}
-                        className="py-1.5 px-2 text-center w-16 text-[10px] border-r border-slate-300 dark:border-slate-600 bg-sky-50/50 dark:bg-sky-950/20 text-sky-800 dark:text-sky-300"
+                        className="py-1.5 px-2 print:px-1 print:py-0.5 text-center w-16 print:w-auto text-[10px] print:text-[7.5px] border-r border-slate-300 dark:border-slate-600 bg-sky-50/50 dark:bg-sky-950/20 text-sky-800 dark:text-sky-300"
                       >
                         Formatif
                       </th>

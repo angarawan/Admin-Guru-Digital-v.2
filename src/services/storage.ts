@@ -34,22 +34,29 @@ import {
   deleteRowRemote,
   fetchAllRemoteData,
 } from './api';
-
-const STORAGE_KEYS = {
-  SETTINGS: 'agd_settings',
-  CLASSES: 'agd_classes',
-  PERIODS: 'agd_periods',
-  STUDENTS: 'agd_students',
-  SCHEDULES: 'agd_schedules',
-  ATTENDANCE: 'agd_attendance',
-  JOURNALS: 'agd_journals',
-  KNOWLEDGE: 'agd_knowledge',
-  SKILLS: 'agd_skills',
-  ATTITUDES: 'agd_attitudes',
-  MENTORING: 'agd_mentoring',
-  REFLECTIONS: 'agd_reflections',
-  LAST_SYNC: 'agd_last_sync',
-};
+import { saveExternalSheetUrl } from './googleSheetClient';
+import { auth } from '../firebase';
+import { STORAGE_KEYS } from './storageKeys';
+import {
+  deleteCloudBatch,
+  deleteCloudDoc,
+  pullAllCloudToLocal,
+  pushAllLocalToCloud,
+  syncAttendanceBatchToCloud,
+  syncAttitudeBatchToCloud,
+  syncClassToCloud,
+  syncJournalToCloud,
+  syncKnowledgeBatchToCloud,
+  syncMentoringToCloud,
+  syncPeriodsToCloud,
+  syncReflectionToCloud,
+  syncScheduleToCloud,
+  syncSettingsToCloud,
+  syncSkillsBatchToCloud,
+  syncSkillToCloud,
+  syncStudentsBatchToCloud,
+  syncStudentToCloud,
+} from './firestoreSync';
 
 // Listener callbacks for storage updates
 type SyncListener = (status: {
@@ -75,6 +82,41 @@ function notifySync(status: {
   lastSyncTime?: string;
 }) {
   syncListeners.forEach((l) => l(status));
+}
+
+function getSignedInUid(): string | null {
+  const user = auth.currentUser;
+  if (user && user.uid && user.emailVerified) {
+    return user.uid;
+  }
+  return null;
+}
+
+async function runCloudWrite(
+  label: string,
+  task: (uid: string) => Promise<void>
+): Promise<{ ok: boolean; errorMessage?: string }> {
+  const uid = getSignedInUid();
+  if (!uid) return { ok: true };
+  notifySync({ isSyncing: true, statusText: `Menyimpan ${label} ke Cloud...`, isError: false });
+  try {
+    await task(uid);
+    notifySync({
+      isSyncing: false,
+      statusText: 'Tersinkron Otomatis ke Akun Google',
+      isError: false,
+      lastSyncTime: new Date().toLocaleTimeString('id-ID'),
+    });
+    return { ok: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Gagal sinkron ke Cloud';
+    notifySync({
+      isSyncing: false,
+      statusText: 'Tersimpan lokal · Gagal sinkron Cloud',
+      isError: true,
+    });
+    return { ok: false, errorMessage: msg };
+  }
 }
 
 function getStored<T>(key: string, defaultValue: T): T {
@@ -111,20 +153,28 @@ export function getSettings(): AppSettings {
 
 export async function saveSettings(settings: AppSettings): Promise<{ success: boolean; message?: string }> {
   setStored(STORAGE_KEYS.SETTINGS, settings);
+  if (settings.spreadsheetId) {
+    saveExternalSheetUrl(settings.spreadsheetId);
+  }
+
+  const cloudRes = await runCloudWrite('pengaturan', (uid) => syncSettingsToCloud(uid, settings));
+
   if (settings.appsScriptUrl) {
     notifySync({ isSyncing: true, statusText: 'Menyimpan Pengaturan ke Google Spreadsheet...', isError: false });
     const res = await saveRowRemote(settings.appsScriptUrl, 'Pengaturan', {
-      id: 'settings_config',
-      ...settings,
+      key: 'settings_config',
+      value: settings,
     });
     if (res.status === 'success') {
       notifySync({
         isSyncing: false,
-        statusText: 'Tersimpan Permanen di Google Spreadsheet',
+        statusText: getSignedInUid()
+          ? 'Tersinkron ke Akun Google & Spreadsheet'
+          : 'Tersimpan Permanen di Google Spreadsheet',
         isError: false,
         lastSyncTime: new Date().toLocaleTimeString('id-ID'),
       });
-      return { success: true, message: 'Pengaturan tersimpan ke Google Spreadsheet' };
+      return { success: true, message: 'Pengaturan tersimpan & tersinkron!' };
     } else {
       notifySync({
         isSyncing: false,
@@ -133,13 +183,18 @@ export async function saveSettings(settings: AppSettings): Promise<{ success: bo
       });
       return { success: false, message: res.message };
     }
+  } else if (getSignedInUid()) {
+    if (cloudRes.ok) {
+      return { success: true, message: 'Pengaturan tersimpan otomatis ke Akun Google Anda (HP & Laptop ikut terupdate).' };
+    }
+    return { success: false, message: cloudRes.errorMessage || 'Gagal menyimpan pengaturan ke Cloud.' };
   } else {
     notifySync({
       isSyncing: false,
-      statusText: 'Tersimpan secara lokal (Apps Script belum disetel)',
+      statusText: 'Tersimpan lokal (Masuk Google agar tersinkron ke HP & Laptop)',
       isError: false,
     });
-    return { success: true, message: 'Tersimpan di memori browser' };
+    return { success: true, message: 'Tersimpan di memori perangkat ini' };
   }
 }
 
@@ -435,6 +490,8 @@ export async function saveClass(item: ClassItem): Promise<void> {
     }
   }
 
+  await runCloudWrite('kelas', (uid) => syncClassToCloud(uid, normalized));
+
   const settings = getSettings();
   if (settings.appsScriptUrl) {
     notifySync({ isSyncing: true, statusText: 'Menyimpan kelas ke Spreadsheet...', isError: false });
@@ -455,12 +512,14 @@ export async function deleteClass(id: string, reassignToClassId?: string): Promi
   const fallbackClassId = reassignToClassId || list[0]?.id;
 
   // Reassign any students that were in the deleted class to avoid orphaned students
+  const reassignedStudents: Student[] = [];
   if (fallbackClassId) {
     const students = getStudents();
     let updated = false;
     students.forEach((s) => {
       if (s.classId === id) {
         s.classId = fallbackClassId;
+        reassignedStudents.push(s);
         updated = true;
       }
     });
@@ -468,6 +527,13 @@ export async function deleteClass(id: string, reassignToClassId?: string): Promi
       setStored(STORAGE_KEYS.STUDENTS, students);
     }
   }
+
+  await runCloudWrite('hapus kelas', async (uid) => {
+    await deleteCloudDoc(uid, 'classes', id);
+    if (reassignedStudents.length > 0) {
+      await syncStudentsBatchToCloud(uid, reassignedStudents);
+    }
+  });
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -599,6 +665,14 @@ export async function resetClassesToPJOKDefaults(): Promise<void> {
   const settings = getSettings();
   settings.subject = 'PJOK';
   setStored(STORAGE_KEYS.SETTINGS, settings);
+
+  if (auth.currentUser && auth.currentUser.emailVerified) {
+    await runCloudWrite('reset default', async () => {
+      if (auth.currentUser) {
+        await pushAllLocalToCloud(auth.currentUser);
+      }
+    });
+  }
 }
 
 // -------------------------------------------------------------
@@ -610,6 +684,7 @@ export function getPeriods(): PeriodTime[] {
 
 export async function savePeriods(periods: PeriodTime[]): Promise<void> {
   setStored(STORAGE_KEYS.PERIODS, periods);
+  await runCloudWrite('jam pelajaran', (uid) => syncPeriodsToCloud(uid, periods));
   const settings = getSettings();
   if (settings.appsScriptUrl) {
     notifySync({ isSyncing: true, statusText: 'Menyimpan jam pelajaran ke Spreadsheet...', isError: false });
@@ -633,6 +708,7 @@ export async function saveStudent(student: Student): Promise<void> {
     list.push(student);
   }
   setStored(STORAGE_KEYS.STUDENTS, list);
+  await runCloudWrite('data murid', (uid) => syncStudentToCloud(uid, student));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -654,6 +730,7 @@ export async function batchSaveStudents(students: Student[]): Promise<void> {
   students.forEach((s) => map.set(s.id, s));
   const merged = Array.from(map.values());
   setStored(STORAGE_KEYS.STUDENTS, merged);
+  await runCloudWrite('import murid', (uid) => syncStudentsBatchToCloud(uid, students));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -671,6 +748,7 @@ export async function batchSaveStudents(students: Student[]): Promise<void> {
 export async function deleteStudent(id: string): Promise<void> {
   const list = getStudents().filter((s) => s.id !== id);
   setStored(STORAGE_KEYS.STUDENTS, list);
+  await runCloudWrite('hapus murid', (uid) => deleteCloudDoc(uid, 'students', id));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -683,6 +761,7 @@ export async function deleteStudentsBatch(ids: string[]): Promise<void> {
   const idSet = new Set(ids);
   const list = getStudents().filter((s) => !idSet.has(s.id));
   setStored(STORAGE_KEYS.STUDENTS, list);
+  await runCloudWrite('hapus murid', (uid) => deleteCloudBatch(uid, 'students', ids));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -708,6 +787,7 @@ export async function saveSchedule(item: ScheduleItem): Promise<void> {
     list.push(item);
   }
   setStored(STORAGE_KEYS.SCHEDULES, list);
+  await runCloudWrite('jadwal', (uid) => syncScheduleToCloud(uid, item));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -725,6 +805,7 @@ export async function saveSchedule(item: ScheduleItem): Promise<void> {
 export async function deleteSchedule(id: string): Promise<void> {
   const list = getSchedules().filter((s) => s.id !== id);
   setStored(STORAGE_KEYS.SCHEDULES, list);
+  await runCloudWrite('hapus jadwal', (uid) => deleteCloudDoc(uid, 'schedules', id));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -737,6 +818,7 @@ export async function deleteSchedulesBatch(ids: string[]): Promise<void> {
   const idSet = new Set(ids);
   const list = getSchedules().filter((s) => !idSet.has(s.id));
   setStored(STORAGE_KEYS.SCHEDULES, list);
+  await runCloudWrite('hapus jadwal', (uid) => deleteCloudBatch(uid, 'schedules', ids));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -766,18 +848,23 @@ export async function saveAttendanceBatch(records: AttendanceRecord[]): Promise<
   });
 
   const updatedList = [...list];
+  const savedRecords: AttendanceRecord[] = [];
   records.forEach((newRec) => {
     const key = `${newRec.date}_${newRec.classId}_${newRec.period}_${newRec.studentId}`;
     if (existingMap.has(key)) {
       const idx = existingMap.get(key)!;
-      updatedList[idx] = newRec;
+      const preserved = { ...newRec, id: updatedList[idx].id || newRec.id };
+      updatedList[idx] = preserved;
+      savedRecords.push(preserved);
     } else {
       updatedList.push(newRec);
       existingMap.set(key, updatedList.length - 1);
+      savedRecords.push(newRec);
     }
   });
 
   setStored(STORAGE_KEYS.ATTENDANCE, updatedList);
+  await runCloudWrite('absensi', (uid) => syncAttendanceBatchToCloud(uid, savedRecords));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -795,6 +882,7 @@ export async function saveAttendanceBatch(records: AttendanceRecord[]): Promise<
 export async function deleteAttendance(id: string): Promise<void> {
   const list = getAttendance().filter((a) => a.id !== id);
   setStored(STORAGE_KEYS.ATTENDANCE, list);
+  await runCloudWrite('hapus absensi', (uid) => deleteCloudDoc(uid, 'attendance', id));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -806,6 +894,7 @@ export async function deleteAttendanceBatch(ids: string[]): Promise<void> {
   const set = new Set(ids);
   const list = getAttendance().filter((a) => !set.has(a.id));
   setStored(STORAGE_KEYS.ATTENDANCE, list);
+  await runCloudWrite('hapus absensi', (uid) => deleteCloudBatch(uid, 'attendance', ids));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -831,6 +920,7 @@ export async function saveJournal(journal: TeachingJournal): Promise<void> {
     list.unshift(journal);
   }
   setStored(STORAGE_KEYS.JOURNALS, list);
+  await runCloudWrite('jurnal mengajar', (uid) => syncJournalToCloud(uid, journal));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -848,6 +938,7 @@ export async function saveJournal(journal: TeachingJournal): Promise<void> {
 export async function deleteJournal(id: string): Promise<void> {
   const list = getJournals().filter((j) => j.id !== id);
   setStored(STORAGE_KEYS.JOURNALS, list);
+  await runCloudWrite('hapus jurnal', (uid) => deleteCloudDoc(uid, 'journals', id));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -860,6 +951,7 @@ export async function deleteJournalsBatch(ids: string[]): Promise<void> {
   const idSet = new Set(ids);
   const list = getJournals().filter((j) => !idSet.has(j.id));
   setStored(STORAGE_KEYS.JOURNALS, list);
+  await runCloudWrite('hapus jurnal', (uid) => deleteCloudBatch(uid, 'journals', ids));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -883,6 +975,7 @@ export async function saveKnowledgeAssessmentBatch(records: KnowledgeAssessment[
   records.forEach((item) => map.set(item.id, item));
   const merged = Array.from(map.values());
   setStored(STORAGE_KEYS.KNOWLEDGE, merged);
+  await runCloudWrite('nilai pengetahuan', (uid) => syncKnowledgeBatchToCloud(uid, records));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -900,6 +993,7 @@ export async function saveKnowledgeAssessmentBatch(records: KnowledgeAssessment[
 export async function deleteKnowledgeAssessment(id: string): Promise<void> {
   const list = getKnowledgeAssessments().filter((k) => k.id !== id);
   setStored(STORAGE_KEYS.KNOWLEDGE, list);
+  await runCloudWrite('hapus nilai', (uid) => deleteCloudDoc(uid, 'knowledge_assessments', id));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -912,6 +1006,7 @@ export async function deleteKnowledgeAssessmentsBatch(ids: string[]): Promise<vo
   const idSet = new Set(ids);
   const list = getKnowledgeAssessments().filter((k) => !idSet.has(k.id));
   setStored(STORAGE_KEYS.KNOWLEDGE, list);
+  await runCloudWrite('hapus nilai', (uid) => deleteCloudBatch(uid, 'knowledge_assessments', ids));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -937,6 +1032,7 @@ export async function saveSkillAssessment(record: SkillAssessment): Promise<void
     list.push(record);
   }
   setStored(STORAGE_KEYS.SKILLS, list);
+  await runCloudWrite('nilai keterampilan', (uid) => syncSkillToCloud(uid, record));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -957,6 +1053,7 @@ export async function saveSkillAssessmentBatch(records: SkillAssessment[]): Prom
   list.forEach((item) => map.set(item.id, item));
   records.forEach((item) => map.set(item.id, item));
   setStored(STORAGE_KEYS.SKILLS, Array.from(map.values()));
+  await runCloudWrite('nilai keterampilan', (uid) => syncSkillsBatchToCloud(uid, records));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -974,6 +1071,9 @@ export async function saveSkillAssessmentBatch(records: SkillAssessment[]): Prom
 export async function deleteSkillAssessment(id: string): Promise<void> {
   const list = getSkillAssessments().filter((s) => s.id !== id);
   setStored(STORAGE_KEYS.SKILLS, list);
+  await runCloudWrite('hapus nilai keterampilan', (uid) =>
+    deleteCloudDoc(uid, 'skill_assessments', id)
+  );
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -986,6 +1086,9 @@ export async function deleteSkillAssessmentsBatch(ids: string[]): Promise<void> 
   const idSet = new Set(ids);
   const list = getSkillAssessments().filter((s) => !idSet.has(s.id));
   setStored(STORAGE_KEYS.SKILLS, list);
+  await runCloudWrite('hapus nilai keterampilan', (uid) =>
+    deleteCloudBatch(uid, 'skill_assessments', ids)
+  );
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -1008,6 +1111,7 @@ export async function saveAttitudeAssessmentBatch(records: AttitudeAssessment[])
   list.forEach((item) => map.set(item.id, item));
   records.forEach((item) => map.set(item.id, item));
   setStored(STORAGE_KEYS.ATTITUDES, Array.from(map.values()));
+  await runCloudWrite('nilai sikap', (uid) => syncAttitudeBatchToCloud(uid, records));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -1025,6 +1129,9 @@ export async function saveAttitudeAssessmentBatch(records: AttitudeAssessment[])
 export async function deleteAttitudeAssessment(id: string): Promise<void> {
   const list = getAttitudeAssessments().filter((a) => a.id !== id);
   setStored(STORAGE_KEYS.ATTITUDES, list);
+  await runCloudWrite('hapus nilai sikap', (uid) =>
+    deleteCloudDoc(uid, 'attitude_assessments', id)
+  );
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -1037,6 +1144,9 @@ export async function deleteAttitudeBatch(ids: string[]): Promise<void> {
   const idSet = new Set(ids);
   const list = getAttitudeAssessments().filter((a) => !idSet.has(a.id));
   setStored(STORAGE_KEYS.ATTITUDES, list);
+  await runCloudWrite('hapus nilai sikap', (uid) =>
+    deleteCloudBatch(uid, 'attitude_assessments', ids)
+  );
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -1072,6 +1182,7 @@ export async function saveMentoringJournal(journal: MentoringJournal): Promise<v
     list.unshift(journal);
   }
   setStored(STORAGE_KEYS.MENTORING, list);
+  await runCloudWrite('jurnal pendampingan', (uid) => syncMentoringToCloud(uid, journal));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -1089,6 +1200,7 @@ export async function saveMentoringJournal(journal: MentoringJournal): Promise<v
 export async function deleteMentoringJournal(id: string): Promise<void> {
   const list = getMentoringJournals().filter((m) => m.id !== id);
   setStored(STORAGE_KEYS.MENTORING, list);
+  await runCloudWrite('hapus pendampingan', (uid) => deleteCloudDoc(uid, 'mentoring', id));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -1101,6 +1213,7 @@ export async function deleteMentoringJournalsBatch(ids: string[]): Promise<void>
   const idSet = new Set(ids);
   const list = getMentoringJournals().filter((m) => !idSet.has(m.id));
   setStored(STORAGE_KEYS.MENTORING, list);
+  await runCloudWrite('hapus pendampingan', (uid) => deleteCloudBatch(uid, 'mentoring', ids));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -1126,6 +1239,7 @@ export async function saveReflection(card: ReflectionCard): Promise<void> {
     list.unshift(card);
   }
   setStored(STORAGE_KEYS.REFLECTIONS, list);
+  await runCloudWrite('kartu refleksi', (uid) => syncReflectionToCloud(uid, card));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -1143,6 +1257,7 @@ export async function saveReflection(card: ReflectionCard): Promise<void> {
 export async function deleteReflection(id: string): Promise<void> {
   const list = getReflections().filter((r) => r.id !== id);
   setStored(STORAGE_KEYS.REFLECTIONS, list);
+  await runCloudWrite('hapus refleksi', (uid) => deleteCloudDoc(uid, 'reflections', id));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
@@ -1155,12 +1270,69 @@ export async function deleteReflectionsBatch(ids: string[]): Promise<void> {
   const idSet = new Set(ids);
   const list = getReflections().filter((r) => !idSet.has(r.id));
   setStored(STORAGE_KEYS.REFLECTIONS, list);
+  await runCloudWrite('hapus refleksi', (uid) => deleteCloudBatch(uid, 'reflections', ids));
 
   const settings = getSettings();
   if (settings.appsScriptUrl) {
     for (const id of ids) {
       await deleteRowRemote(settings.appsScriptUrl, 'Kartu_Refleksi', id);
     }
+  }
+}
+
+export async function forcePushLocalDataToCloud(): Promise<{ success: boolean; message: string }> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    return { success: false, message: 'Silakan masuk dengan akun Google terlebih dahulu.' };
+  }
+  notifySync({ isSyncing: true, statusText: 'Mengunggah seluruh data ke Cloud...', isError: false });
+  try {
+    await pushAllLocalToCloud(user);
+    notifySync({
+      isSyncing: false,
+      statusText: 'Tersinkron Otomatis ke Akun Google',
+      isError: false,
+      lastSyncTime: new Date().toLocaleTimeString('id-ID'),
+    });
+    return { success: true, message: 'Seluruh data perangkat ini berhasil dicadangkan ke akun Google Anda!' };
+  } catch (err: unknown) {
+    notifySync({
+      isSyncing: false,
+      statusText: 'Gagal mengunggah ke Cloud',
+      isError: true,
+    });
+    return {
+      success: false,
+      message: err instanceof Error ? err.message : 'Gagal mengunggah data ke Cloud.',
+    };
+  }
+}
+
+export async function forcePullCloudDataToLocal(): Promise<{ success: boolean; message: string }> {
+  const uid = getSignedInUid();
+  if (!uid) {
+    return { success: false, message: 'Silakan masuk dengan akun Google terlebih dahulu.' };
+  }
+  notifySync({ isSyncing: true, statusText: 'Mengambil data terbaru dari Cloud...', isError: false });
+  try {
+    await pullAllCloudToLocal(uid);
+    notifySync({
+      isSyncing: false,
+      statusText: 'Tersinkron Otomatis ke Akun Google',
+      isError: false,
+      lastSyncTime: new Date().toLocaleTimeString('id-ID'),
+    });
+    return { success: true, message: 'Data terbaru dari akun Google Anda berhasil dimuat!' };
+  } catch (err: unknown) {
+    notifySync({
+      isSyncing: false,
+      statusText: 'Gagal mengambil data Cloud',
+      isError: true,
+    });
+    return {
+      success: false,
+      message: err instanceof Error ? err.message : 'Gagal mengambil data dari Cloud.',
+    };
   }
 }
 
@@ -1192,6 +1364,38 @@ export async function syncAllFromRemote(): Promise<{ success: boolean; message: 
         }
         return null;
       };
+
+      // 0. Settings (Pengaturan)
+      const settingsRaw = findSheet(['Pengaturan', 'Settings']);
+      if (settingsRaw) {
+        const cfgRow =
+          settingsRaw.find((r) => r.key === 'settings_config' || r.id === 'settings_config') ||
+          settingsRaw[0];
+        let remoteSettings: Partial<AppSettings> | null = null;
+        if (cfgRow?.value && typeof cfgRow.value === 'object') {
+          remoteSettings = cfgRow.value;
+        } else if (typeof cfgRow?.value === 'string' && cfgRow.value.trim().startsWith('{')) {
+          try {
+            remoteSettings = JSON.parse(cfgRow.value);
+          } catch {
+            remoteSettings = null;
+          }
+        } else if (cfgRow && (cfgRow.schoolName || cfgRow.teacherName)) {
+          remoteSettings = cfgRow;
+        }
+        if (remoteSettings) {
+          const current = getSettings();
+          const merged: AppSettings = {
+            ...current,
+            ...remoteSettings,
+            appsScriptUrl: current.appsScriptUrl || remoteSettings.appsScriptUrl || '',
+          };
+          setStored(STORAGE_KEYS.SETTINGS, merged);
+          if (merged.spreadsheetId) {
+            saveExternalSheetUrl(merged.spreadsheetId);
+          }
+        }
+      }
 
       // 1. Classes: normalize immediately
       const classesRaw = findSheet(['Kelas', 'Data_Kelas', 'Data Kelas', 'Daftar_Kelas', 'Daftar Kelas', 'Rombel']);
@@ -1258,5 +1462,84 @@ export async function syncAllFromRemote(): Promise<{ success: boolean; message: 
       isError: true,
     });
     return { success: false, message: err.message };
+  }
+}
+
+// -------------------------------------------------------------
+// CROSS-DEVICE SYNC LINK (HP <-> LAPTOP)
+// -------------------------------------------------------------
+function encodeUtf8Base64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  bytes.forEach((b) => {
+    binary += String.fromCharCode(b);
+  });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeUtf8Base64(b64: string): string {
+  const norm = b64.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = norm.length % 4 ? '='.repeat(4 - (norm.length % 4)) : '';
+  const binary = atob(norm + pad);
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+export function buildCrossDeviceSyncLink(settingsOverride?: AppSettings): string {
+  const s = settingsOverride || getSettings();
+  const payload: Partial<AppSettings> = {
+    appsScriptUrl: (s.appsScriptUrl || '').trim(),
+    spreadsheetId: (s.spreadsheetId || '').trim(),
+    driveFolderId: (s.driveFolderId || '').trim(),
+    schoolName: s.schoolName,
+    teacherName: s.teacherName,
+    teacherNip: s.teacherNip,
+    principalName: s.principalName,
+    principalNip: s.principalNip,
+    subject: s.subject,
+    academicYear: s.academicYear,
+    semester: s.semester,
+  };
+  const encoded = encodeUtf8Base64(JSON.stringify(payload));
+  const baseUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '';
+  return `${baseUrl}#sync=${encoded}`;
+}
+
+export function applyCrossDeviceSyncFromUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const hash = window.location.hash || '';
+    const params = new URLSearchParams(window.location.search || '');
+    let incoming: Partial<AppSettings> | null = null;
+
+    if (hash.startsWith('#sync=')) {
+      const encoded = hash.slice('#sync='.length);
+      if (encoded) {
+        incoming = JSON.parse(decodeUtf8Base64(encoded));
+      }
+    } else if (params.get('gas') || params.get('sheet')) {
+      incoming = {};
+      if (params.get('gas')) incoming.appsScriptUrl = params.get('gas')!.trim();
+      if (params.get('sheet')) incoming.spreadsheetId = params.get('sheet')!.trim();
+    }
+
+    if (!incoming) return false;
+
+    const current = getSettings();
+    const merged: AppSettings = {
+      ...current,
+      ...incoming,
+    };
+    setStored(STORAGE_KEYS.SETTINGS, merged);
+    if (merged.spreadsheetId) {
+      saveExternalSheetUrl(merged.spreadsheetId);
+    }
+
+    window.history.replaceState(null, '', window.location.pathname);
+    return true;
+  } catch (err) {
+    console.error('Gagal memproses link sinkronisasi perangkat:', err);
+    return false;
   }
 }

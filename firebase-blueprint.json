@@ -1,0 +1,389 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Root account document for an authenticated teacher, storing identity and cross-device sync signal.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 150 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "syncNonce": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "displayName", "syncNonce", "createdAt", "updatedAt"]
+    },
+    "AppSettingsDoc": {
+      "title": "AppSettingsDoc",
+      "description": "Teacher school identity, academic period, theme, indicators, and optional Google Sheets settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "maxLength": 150 },
+        "teacherNip": { "type": "string", "maxLength": 60 },
+        "principalName": { "type": "string", "maxLength": 150 },
+        "principalNip": { "type": "string", "maxLength": 60 },
+        "schoolName": { "type": "string", "maxLength": 200 },
+        "subject": { "type": "string", "maxLength": 100 },
+        "academicYear": { "type": "string", "maxLength": 30 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "appsScriptUrl": { "type": "string", "maxLength": 500 },
+        "spreadsheetId": { "type": "string", "maxLength": 300 },
+        "driveFolderId": { "type": "string", "maxLength": 300 },
+        "schoolLogo": { "type": "string", "maxLength": 500000 },
+        "darkMode": { "type": "boolean" },
+        "skillIndicators": { "type": "array" },
+        "attitudeIndicators": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "teacherName",
+        "teacherNip",
+        "schoolName",
+        "subject",
+        "academicYear",
+        "semester",
+        "appsScriptUrl",
+        "spreadsheetId",
+        "driveFolderId",
+        "schoolLogo",
+        "darkMode",
+        "skillIndicators",
+        "attitudeIndicators",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PeriodItem": {
+      "title": "PeriodItem",
+      "description": "Lesson period slot time configuration (0 to 10).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "period": { "type": "integer" },
+        "name": { "type": "string", "maxLength": 120 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "period", "name", "startTime", "endTime", "createdAt", "updatedAt"]
+    },
+    "ClassItem": {
+      "title": "ClassItem",
+      "description": "Class / Rombel record owned by the teacher.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "level": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "homeroomTeacher": { "type": "string", "maxLength": 150 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "name", "level", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student roster item linked to a teacher's class.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nis": { "type": "string", "maxLength": 40 },
+        "nisn": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "academicYear": { "type": "string", "maxLength": 30 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "nis", "nisn", "name", "gender", "classId", "academicYear", "isActive", "createdAt", "updatedAt"]
+    },
+    "ScheduleItem": {
+      "title": "ScheduleItem",
+      "description": "Weekly teaching schedule slot.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "day": { "type": "string", "enum": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "maxLength": 100 },
+        "periodStart": { "type": "integer" },
+        "periodEnd": { "type": "integer" },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "room": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "day", "classId", "subject", "periodStart", "periodEnd", "startTime", "endTime", "room", "notes", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily attendance record per student and period.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 30 },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "maxLength": 100 },
+        "period": { "type": "integer" },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 150 },
+        "status": { "type": "string", "enum": ["H", "S", "I", "A", "T"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "academicYear": { "type": "string", "maxLength": 30 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "date", "classId", "subject", "period", "studentId", "studentName", "status", "notes", "academicYear", "semester", "createdAt", "updatedAt"]
+    },
+    "TeachingJournal": {
+      "title": "TeachingJournal",
+      "description": "Daily teaching implementation journal entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 30 },
+        "day": { "type": "string", "maxLength": 30 },
+        "classId": { "type": "string", "maxLength": 500 },
+        "classIds": { "type": "array" },
+        "className": { "type": "string", "maxLength": 500 },
+        "subject": { "type": "string", "maxLength": 100 },
+        "periodStart": { "type": "integer" },
+        "periodEnd": { "type": "integer" },
+        "topic": { "type": "string", "maxLength": 500 },
+        "learningObjective": { "type": "string", "maxLength": 2000 },
+        "activities": { "type": "string", "maxLength": 5000 },
+        "method": { "type": "string", "maxLength": 300 },
+        "results": { "type": "string", "maxLength": 3000 },
+        "obstacles": { "type": "string", "maxLength": 3000 },
+        "reflection": { "type": "string", "maxLength": 3000 },
+        "followUp": { "type": "string", "maxLength": 3000 },
+        "driveLink": { "type": "string", "maxLength": 1000 },
+        "academicYear": { "type": "string", "maxLength": 30 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "date", "day", "classId", "subject", "periodStart", "periodEnd", "topic", "activities", "method", "results", "obstacles", "reflection", "followUp", "driveLink", "academicYear", "semester", "createdAt", "updatedAt"]
+    },
+    "KnowledgeAssessment": {
+      "title": "KnowledgeAssessment",
+      "description": "Student knowledge assessment / STS / SAS score record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 30 },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "maxLength": 100 },
+        "topic": { "type": "string", "maxLength": 300 },
+        "tpNumber": { "type": "integer" },
+        "assessmentType": { "type": "string", "enum": ["Formatif", "Sumatif", "Tugas", "Ulangan Harian", "STS", "SAS", "PTS", "PAS", "Lainnya"] },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 150 },
+        "score": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "academicYear": { "type": "string", "maxLength": 30 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "date", "classId", "subject", "topic", "assessmentType", "studentId", "studentName", "score", "notes", "academicYear", "semester", "createdAt", "updatedAt"]
+    },
+    "SkillAssessment": {
+      "title": "SkillAssessment",
+      "description": "Student psychomotor / practical skill assessment record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 30 },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "maxLength": 100 },
+        "topic": { "type": "string", "maxLength": 300 },
+        "tpNumber": { "type": "integer" },
+        "practiceType": { "type": "string", "maxLength": 200 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 150 },
+        "indicators": { "type": "array" },
+        "finalScore": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "feedback": { "type": "string", "maxLength": 1000 },
+        "academicYear": { "type": "string", "maxLength": 30 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "date", "classId", "subject", "topic", "practiceType", "studentId", "studentName", "indicators", "finalScore", "notes", "feedback", "academicYear", "semester", "createdAt", "updatedAt"]
+    },
+    "AttitudeAssessment": {
+      "title": "AttitudeAssessment",
+      "description": "Student attitude observation record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 30 },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "maxLength": 100 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 150 },
+        "scores": { "type": "object" },
+        "behaviorNotes": { "type": "string", "maxLength": 1500 },
+        "observationDate": { "type": "string", "maxLength": 30 },
+        "resultSummary": { "type": "string", "maxLength": 200 },
+        "academicYear": { "type": "string", "maxLength": 30 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "date", "classId", "subject", "studentId", "studentName", "scores", "behaviorNotes", "observationDate", "resultSummary", "academicYear", "semester", "createdAt", "updatedAt"]
+    },
+    "MentoringJournal": {
+      "title": "MentoringJournal",
+      "description": "Student mentoring / counseling journal with signatures and optional photo.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "journalNumber": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 30 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 150 },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "problemType": { "type": "string", "maxLength": 200 },
+        "problemDescription": { "type": "string", "maxLength": 3000 },
+        "identificationResult": { "type": "string", "maxLength": 3000 },
+        "mentoringSteps": { "type": "string", "maxLength": 3000 },
+        "mutualAgreement": { "type": "string", "maxLength": 3000 },
+        "followUp": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["Dalam Pendampingan", "Perlu Tindak Lanjut", "Selesai"] },
+        "nextEvaluationDate": { "type": "string", "maxLength": 30 },
+        "mentorTeacher": { "type": "string", "maxLength": 150 },
+        "teacherSignature": { "type": "string", "maxLength": 250000 },
+        "studentSignature": { "type": "string", "maxLength": 250000 },
+        "documentationPhoto": { "type": "string", "maxLength": 450000 },
+        "gpsCoordinates": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "journalNumber",
+        "date",
+        "studentId",
+        "studentName",
+        "classId",
+        "problemType",
+        "problemDescription",
+        "identificationResult",
+        "mentoringSteps",
+        "mutualAgreement",
+        "followUp",
+        "status",
+        "nextEvaluationDate",
+        "mentorTeacher",
+        "teacherSignature",
+        "studentSignature",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReflectionCard": {
+      "title": "ReflectionCard",
+      "description": "Student learning reflection card.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 30 },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 150 },
+        "topic": { "type": "string", "maxLength": 300 },
+        "understood": { "type": "string", "maxLength": 2000 },
+        "difficulties": { "type": "string", "maxLength": 2000 },
+        "interestingParts": { "type": "string", "maxLength": 2000 },
+        "improvements": { "type": "string", "maxLength": 2000 },
+        "emotion": { "type": "string", "enum": ["Senang", "Biasa saja", "Kesulitan"] },
+        "teacherNotes": { "type": "string", "maxLength": 2000 },
+        "followUp": { "type": "string", "maxLength": 2000 },
+        "academicYear": { "type": "string", "maxLength": 30 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "date", "classId", "studentId", "studentName", "topic", "understood", "difficulties", "interestingParts", "improvements", "emotion", "teacherNotes", "followUp", "academicYear", "semester", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private teacher root document isolating each teacher's data and carrying the cross-device sync signal."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettingsDoc" },
+      "description": "Teacher settings configuration document (config)."
+    },
+    "/users/{userId}/periods/{periodId}": {
+      "schema": { "$ref": "#/entities/PeriodItem" },
+      "description": "Teacher lesson period schedule slots."
+    },
+    "/users/{userId}/classes/{classId}": {
+      "schema": { "$ref": "#/entities/ClassItem" },
+      "description": "Classes taught by the teacher."
+    },
+    "/users/{userId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Students owned by the teacher."
+    },
+    "/users/{userId}/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ScheduleItem" },
+      "description": "Weekly teaching timetable owned by the teacher."
+    },
+    "/users/{userId}/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Student attendance records owned by the teacher."
+    },
+    "/users/{userId}/journals/{journalId}": {
+      "schema": { "$ref": "#/entities/TeachingJournal" },
+      "description": "Teaching journal records owned by the teacher."
+    },
+    "/users/{userId}/knowledge_assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/KnowledgeAssessment" },
+      "description": "Knowledge / STS / SAS assessment records owned by the teacher."
+    },
+    "/users/{userId}/skill_assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/SkillAssessment" },
+      "description": "Practical skill assessment records owned by the teacher."
+    },
+    "/users/{userId}/attitude_assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/AttitudeAssessment" },
+      "description": "Attitude assessment records owned by the teacher."
+    },
+    "/users/{userId}/mentoring/{mentoringId}": {
+      "schema": { "$ref": "#/entities/MentoringJournal" },
+      "description": "Student mentoring journal records owned by the teacher."
+    },
+    "/users/{userId}/reflections/{reflectionId}": {
+      "schema": { "$ref": "#/entities/ReflectionCard" },
+      "description": "Student reflection cards owned by the teacher."
+    }
+  }
+}

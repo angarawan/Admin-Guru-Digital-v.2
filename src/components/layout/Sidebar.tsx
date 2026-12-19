@@ -163,7 +163,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         },
         {
           id: 'rekap_absensi',
-          label: 'Rekapitulasi Kehadiran Murid',
+          label: 'Rekap Absen',
           icon: FileSpreadsheet,
           iconColor: 'text-purple-300',
         },

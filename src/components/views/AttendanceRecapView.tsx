@@ -392,26 +392,26 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
         </div>
 
         {/* Attendance Recap Table (Per Tanggal + Jumlah Semua, Tanpa NIS) */}
-        <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
-          <table className="w-full text-left text-xs text-slate-800 dark:text-slate-200 border-collapse">
-            <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider border-b border-slate-300 dark:border-slate-700">
+        <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg print:border-slate-800 print:rounded-none">
+          <table className="w-full text-left text-xs print:text-[8.5px] print:leading-snug text-slate-800 dark:text-slate-200 border-collapse">
+            <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] print:text-[8px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider border-b border-slate-300 dark:border-slate-700">
               <tr className="border-b border-slate-200 dark:border-slate-700">
-                <th rowSpan={2} className="py-2 px-2.5 text-center w-10 border-r border-slate-200 dark:border-slate-700 align-middle">
+                <th rowSpan={2} className="py-2 px-2.5 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 align-middle">
                   No
                 </th>
                 <th
                   rowSpan={2}
-                  className="sticky left-0 z-20 bg-slate-100 dark:bg-slate-800 py-2 px-3 min-w-[160px] sm:min-w-[210px] border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)] align-middle"
+                  className="sticky left-0 z-20 bg-slate-100 dark:bg-slate-800 py-2 px-3 print:px-1.5 print:py-1 min-w-[160px] sm:min-w-[210px] print:min-w-0 border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)] align-middle"
                 >
                   Nama Murid
                 </th>
                 <th
                   colSpan={Math.max(1, uniqueDates.length)}
-                  className="py-1.5 px-2 text-center border-r border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/80"
+                  className="py-1.5 px-2 print:px-1 print:py-1 text-center border-r border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/80"
                 >
                   Kehadiran Per Tanggal ({uniqueDates.length} Pertemuan)
                 </th>
-                <th colSpan={7} className="py-1.5 px-2 text-center bg-blue-50/60 dark:bg-blue-950/30">
+                <th colSpan={7} className="py-1.5 px-2 print:px-1 print:py-1 text-center bg-blue-50/60 dark:bg-blue-950/30">
                   Jumlah Keseluruhan
                 </th>
               </tr>
@@ -421,7 +421,7 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
                     <th
                       key={d}
                       title={`Tanggal: ${d}`}
-                      className="py-1.5 px-1.5 text-center min-w-[44px] font-mono text-[10px] border-r border-slate-200 dark:border-slate-700 whitespace-nowrap"
+                      className="py-1.5 px-1.5 print:px-0.5 print:py-1 text-center min-w-[44px] print:min-w-0 font-mono text-[10px] print:text-[7.5px] border-r border-slate-200 dark:border-slate-700 whitespace-nowrap"
                     >
                       {formatDateShort(d)}
                     </th>
@@ -431,25 +431,25 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
                     Belum ada catatan tanggal
                   </th>
                 )}
-                <th className="py-1.5 px-2 text-center w-10 border-r border-slate-200 dark:border-slate-700 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300">
+                <th className="py-1.5 px-2 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300">
                   H
                 </th>
-                <th className="py-1.5 px-2 text-center w-10 border-r border-slate-200 dark:border-slate-700 bg-blue-50/60 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300">
+                <th className="py-1.5 px-2 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-blue-50/60 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300">
                   S
                 </th>
-                <th className="py-1.5 px-2 text-center w-10 border-r border-slate-200 dark:border-slate-700 bg-amber-50/60 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300">
+                <th className="py-1.5 px-2 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-amber-50/60 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300">
                   I
                 </th>
-                <th className="py-1.5 px-2 text-center w-10 border-r border-slate-200 dark:border-slate-700 bg-rose-50/60 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300">
+                <th className="py-1.5 px-2 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-rose-50/60 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300">
                   A
                 </th>
-                <th className="py-1.5 px-2 text-center w-10 border-r border-slate-200 dark:border-slate-700 bg-purple-50/60 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300">
+                <th className="py-1.5 px-2 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-purple-50/60 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300">
                   T
                 </th>
-                <th className="py-1.5 px-2 text-center w-14 border-r border-slate-200 dark:border-slate-700">
+                <th className="py-1.5 px-2 print:px-1 print:py-1 text-center w-14 print:w-auto border-r border-slate-200 dark:border-slate-700">
                   Total
                 </th>
-                <th className="py-1.5 px-2.5 text-center w-20" title="[(H×1,00)+(S×0,90)+(I×0,80)+(A×0,00)] / Total × 100">
+                <th className="py-1.5 px-2.5 print:px-1 print:py-1 text-center w-20 print:w-auto" title="[(H×1,00)+(S×0,90)+(I×0,80)+(A×0,00)] / Total × 100">
                   Nilai (%)
                 </th>
               </tr>

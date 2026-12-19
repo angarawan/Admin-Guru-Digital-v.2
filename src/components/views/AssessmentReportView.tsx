@@ -32,7 +32,7 @@ interface AssessmentReportViewProps {
   settings: AppSettings;
 }
 
-type AssessmentTab = 'leger' | 'pengetahuan' | 'keterampilan' | 'sikap' | 'pengesahan';
+type AssessmentTab = 'all' | 'leger' | 'pengetahuan' | 'keterampilan' | 'sikap' | 'pengesahan';
 
 export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
   students,
@@ -42,7 +42,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
   attitudeAssessments,
   settings,
 }) => {
-  const [activeTab, setActiveTab] = useState<AssessmentTab>('leger');
+  const [activeTab, setActiveTab] = useState<AssessmentTab>('all');
   const [selectedClassId, setSelectedClassId] = useState<string>(classes[0]?.id || 'all');
   const [selectedSemester, setSelectedSemester] = useState<string>(settings.semester || 'Ganjil');
   const [kktpScore, setKktpScore] = useState<number>(75);
@@ -371,6 +371,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
           {/* Tab Navigation */}
           <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
             {[
+              { id: 'all', label: 'Laporan Lengkap (Semua Bagian)', icon: FileSpreadsheet },
               { id: 'leger', label: '1. Rekap Nilai Akhir & Rapor (Leger)', icon: BarChart3 },
               { id: 'pengetahuan', label: `2. Penilaian Pengetahuan (${filteredKnowledge.length})`, icon: GraduationCap },
               { id: 'keterampilan', label: `3. Penilaian Keterampilan (${filteredSkills.length})`, icon: Award },
@@ -438,64 +439,54 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
       </div>
 
       {/* Printable Assessment Document Container */}
-      <div className="bg-white text-slate-900 shadow-xl rounded-2xl p-6 sm:p-10 border border-slate-200 print:border-none print:shadow-none print:p-0 print:rounded-none font-sans">
-        {/* Official Kop Penilaian (Kop Sekolah) */}
-        <div className="mb-6">
-          <SchoolKopHeader
-            forceLight
-            title="LAPORAN PENILAIAN CAPAIAN PEMBELAJARAN (LEGER NILAI)"
-            subtitle={
-              <span className="font-semibold text-slate-700">
-                Mata Pelajaran: {settings.subject || 'PJOK'} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear || '2024/2025'}
-              </span>
-            }
-            rightMeta={
-              <>
-                <div><strong>KKTP Satuan Pendidikan:</strong> {kktpScore}</div>
-                <div><strong>Guru Pengampu:</strong> {settings.teacherName || '-'}</div>
-                <div><strong>NIP:</strong> {settings.teacherNip || '-'}</div>
-              </>
-            }
-          />
-        </div>
-
-        {/* ======================= TAB 1: REKAPITULASI NILAI AKHIR (LEGER) ======================= */}
-        {(activeTab === 'leger' || activeTab === 'pengesahan') && (
-          <section className="mb-8">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-black uppercase tracking-wider text-slate-900">
-                LEGER NILAI RAPOR PJOK & KETERCAPAIAN KKTP
-              </h2>
-              <span className="text-xs font-bold text-slate-600">
-                Kriteria Ketuntasan (KKTP): <span className="font-mono text-emerald-700">{kktpScore}</span>
-              </span>
+      <div className="printable-area bg-white text-slate-900 shadow-xl rounded-2xl p-6 sm:p-10 border border-slate-200 print:border-none print:shadow-none print:p-0 print:rounded-none font-sans space-y-12 print:space-y-0">
+        {/* ======================= BAGIAN 1: REKAPITULASI NILAI AKHIR (LEGER) ======================= */}
+        {(activeTab === 'all' || activeTab === 'leger') && (
+          <section className="report-sub-section">
+            <div className="mb-4">
+              <SchoolKopHeader
+                forceLight
+                title="I. REKAPITULASI NILAI AKHIR & RAPOR (LEGER)"
+                subtitle={
+                  <span className="font-semibold text-slate-700">
+                    Mata Pelajaran: {settings.subject || 'PJOK'} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear || '2024/2025'}
+                  </span>
+                }
+                rightMeta={
+                  <>
+                    <div><strong>KKTP:</strong> {kktpScore}</div>
+                    <div><strong>Guru:</strong> {settings.teacherName || '-'}</div>
+                    <div><strong>NIP:</strong> {settings.teacherNip || '-'}</div>
+                  </>
+                }
+              />
             </div>
 
             {studentGrades.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-[11px] border-collapse border border-slate-800">
+                <table className="w-full text-[11px] print:text-[8px] print:leading-snug border-collapse border border-slate-800">
                   <thead>
                     <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800 text-center">
-                      <th className="border border-slate-800 px-2 py-2 w-8">No</th>
-                      <th className="border border-slate-800 px-2 py-2 w-24">NISN</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Nama Murid</th>
-                      <th className="border border-slate-800 px-2 py-2 w-10">L/P</th>
-                      <th className="border border-slate-800 px-2 py-2 w-16">Kelas</th>
-                      <th className="border border-slate-800 px-2 py-2 w-20 bg-amber-50 text-amber-900">
-                        Pengetahuan<br />(30%)
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-8 print:w-auto">No</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-24 print:w-auto">NISN</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1 print:py-1 text-left">Nama Murid</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-10 print:w-auto">L/P</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto">Kelas</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-20 print:w-auto bg-amber-50 text-amber-900">
+                        Peng.<br />(30%)
                       </th>
-                      <th className="border border-slate-800 px-2 py-2 w-20 bg-emerald-50 text-emerald-900">
-                        Keterampilan<br />(40%)
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-20 print:w-auto bg-emerald-50 text-emerald-900">
+                        Ket.<br />(40%)
                       </th>
-                      <th className="border border-slate-800 px-2 py-2 w-20 bg-rose-50 text-rose-900">
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-20 print:w-auto bg-rose-50 text-rose-900">
                         Sikap<br />(30%)
                       </th>
-                      <th className="border border-slate-800 px-2 py-2 w-16 bg-blue-100 text-blue-900 font-black">
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto bg-blue-100 text-blue-900 font-black">
                         Nilai Akhir
                       </th>
-                      <th className="border border-slate-800 px-2 py-2 w-14">Predikat</th>
-                      <th className="border border-slate-800 px-2 py-2 w-24">Status KKTP</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left w-64">
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-14 print:w-auto">Pred.</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-24 print:w-auto">KKTP</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1 print:py-1 text-left w-64 print:w-auto">
                         Deskripsi Capaian Kompetensi
                       </th>
                     </tr>
@@ -503,37 +494,37 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                   <tbody>
                     {studentGrades.map((st, idx) => (
                       <tr key={st.id} className="hover:bg-slate-50/50">
-                        <td className="border border-slate-800 px-2 py-2 text-center font-bold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-bold">
                           {idx + 1}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center font-mono text-[10px]">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-mono text-[10px] print:text-[7.5px]">
                           {st.nisn || st.nis || '-'}
                         </td>
-                        <td className="border border-slate-800 px-3 py-2 font-bold text-slate-900">
+                        <td className="border border-slate-800 px-3 py-2 print:px-1 print:py-1 font-bold text-slate-900">
                           {st.name}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center font-semibold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-semibold">
                           {st.gender}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center">
                           {classes.find((c) => c.id === st.classId)?.name || '-'}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center font-mono font-semibold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-mono font-semibold">
                           {st.knowledgeAvg > 0 ? st.knowledgeAvg : '-'}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center font-mono font-semibold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-mono font-semibold">
                           {st.skillAvg > 0 ? st.skillAvg : '-'}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center font-mono font-semibold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-mono font-semibold">
                           {st.attitudeAvg > 0 ? st.attitudeAvg : '-'}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center font-mono font-black text-sm bg-blue-50/50 text-blue-900">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-mono font-black text-sm print:text-[9px] bg-blue-50/50 text-blue-900">
                           {st.finalScore > 0 ? st.finalScore : '-'}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center font-bold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-bold">
                           {st.finalScore > 0 ? st.predicate : '-'}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center font-bold text-[10px]">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-bold text-[10px] print:text-[7.5px]">
                           {st.finalScore > 0 ? (
                             st.isPassed ? (
                               <span className="text-emerald-800 font-bold">TUNTAS</span>
@@ -544,7 +535,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                             <span className="text-slate-400">-</span>
                           )}
                         </td>
-                        <td className="border border-slate-800 px-3 py-2 text-slate-700 leading-relaxed text-[10px]">
+                        <td className="border border-slate-800 px-3 py-2 print:px-1 print:py-1 text-slate-700 leading-relaxed text-[10px] print:text-[7.5px]">
                           {st.description}
                         </td>
                       </tr>
@@ -552,31 +543,31 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                   </tbody>
                   <tfoot>
                     <tr className="bg-slate-100 font-bold border-t-2 border-slate-800 text-center">
-                      <td colSpan={5} className="border border-slate-800 px-3 py-2 text-right">
+                      <td colSpan={5} className="border border-slate-800 px-3 py-2 print:px-1 print:py-1 text-right">
                         RATA-RATA KELAS:
                       </td>
-                      <td className="border border-slate-800 px-2 py-2 font-mono">
+                      <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 font-mono">
                         {Math.round(
                           studentGrades.reduce((a, b) => a + b.knowledgeAvg, 0) /
                             (studentGrades.filter((s) => s.knowledgeAvg > 0).length || 1)
                         ) || '-'}
                       </td>
-                      <td className="border border-slate-800 px-2 py-2 font-mono">
+                      <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 font-mono">
                         {Math.round(
                           studentGrades.reduce((a, b) => a + b.skillAvg, 0) /
                             (studentGrades.filter((s) => s.skillAvg > 0).length || 1)
                         ) || '-'}
                       </td>
-                      <td className="border border-slate-800 px-2 py-2 font-mono">
+                      <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 font-mono">
                         {Math.round(
                           studentGrades.reduce((a, b) => a + b.attitudeAvg, 0) /
                             (studentGrades.filter((s) => s.attitudeAvg > 0).length || 1)
                         ) || '-'}
                       </td>
-                      <td className="border border-slate-800 px-2 py-2 font-mono font-black text-blue-900 bg-blue-100">
+                      <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 font-mono font-black text-blue-900 bg-blue-100">
                         {stats.avg || '-'}
                       </td>
-                      <td colSpan={3} className="border border-slate-800 px-3 py-2 text-left text-[10px]">
+                      <td colSpan={3} className="border border-slate-800 px-3 py-2 print:px-1 print:py-1 text-left text-[10px] print:text-[8px]">
                         Tingkat Ketuntasan: <strong>{stats.passedPercent}%</strong> ({stats.passedCount} dari {studentGrades.length} murid)
                       </td>
                     </tr>
@@ -591,38 +582,53 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
           </section>
         )}
 
-        {/* ======================= TAB 2: RINCIAN PENGETAHUAN ======================= */}
-        {activeTab === 'pengetahuan' && (
-          <section className="mb-8">
-            <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 mb-3">
-              DAFTAR NILAI ASESMEN PENGETAHUAN (KOGNITIF & FORMATIF)
-            </h2>
+        {/* ======================= BAGIAN 2: RINCIAN PENGETAHUAN ======================= */}
+        {(activeTab === 'all' || activeTab === 'pengetahuan') && (
+          <section className="report-sub-section">
+            <div className="mb-4">
+              <SchoolKopHeader
+                forceLight
+                title="II. DAFTAR NILAI ASESMEN PENGETAHUAN (KOGNITIF & FORMATIF)"
+                subtitle={
+                  <span className="font-semibold text-slate-700">
+                    Mata Pelajaran: {settings.subject || 'PJOK'} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear || '2024/2025'}
+                  </span>
+                }
+                rightMeta={
+                  <>
+                    <div><strong>Total Catatan:</strong> {filteredKnowledge.length}</div>
+                    <div><strong>Guru:</strong> {settings.teacherName || '-'}</div>
+                  </>
+                }
+              />
+            </div>
+
             {filteredKnowledge.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-[11px] border-collapse border border-slate-800">
+                <table className="w-full text-[11px] print:text-[8.5px] print:leading-snug border-collapse border border-slate-800">
                   <thead>
                     <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800 text-center">
-                      <th className="border border-slate-800 px-2 py-2 w-8">No</th>
-                      <th className="border border-slate-800 px-2 py-2 w-24">Tanggal</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Nama Siswa</th>
-                      <th className="border border-slate-800 px-2 py-2 w-16">Kelas</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Materi / Pokok Bahasan</th>
-                      <th className="border border-slate-800 px-2 py-2 w-20">Jenis Asesmen</th>
-                      <th className="border border-slate-800 px-2 py-2 w-16 font-mono font-black">Nilai</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Catatan Guru</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-8 print:w-auto">No</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 w-24 print:w-auto">Tanggal</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Nama Siswa</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto">Kelas</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Materi / Pokok Bahasan</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-20 print:w-auto">Jenis Asesmen</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto font-mono font-black">Nilai</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Catatan Guru</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredKnowledge.map((k, idx) => (
                       <tr key={k.id} className="hover:bg-slate-50/50">
-                        <td className="border border-slate-800 px-2 py-1.5 text-center font-bold">{idx + 1}</td>
-                        <td className="border border-slate-800 px-2 py-1.5 text-center">{formatIndoDate(k.date)}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 font-bold text-slate-900">{k.studentName}</td>
-                        <td className="border border-slate-800 px-2 py-1.5 text-center">{classes.find((c) => c.id === k.classId)?.name || '-'}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 font-semibold text-slate-900">{k.topic}</td>
-                        <td className="border border-slate-800 px-2 py-1.5 text-center font-medium">{k.assessmentType || 'Tes Tertulis'}</td>
-                        <td className="border border-slate-800 px-2 py-1.5 text-center font-mono font-bold text-sm">{k.score}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 text-slate-700">{k.notes || '-'}</td>
+                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-bold">{idx + 1}</td>
+                        <td className="border border-slate-800 px-2 py-1.5 print:px-1.5 print:py-1 text-center">{formatIndoDate(k.date)}</td>
+                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 font-bold text-slate-900">{k.studentName}</td>
+                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center">{classes.find((c) => c.id === k.classId)?.name || '-'}</td>
+                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 font-semibold text-slate-900">{k.topic}</td>
+                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-medium">{k.assessmentType || 'Tes Tertulis'}</td>
+                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono font-bold text-sm print:text-[9px]">{k.score}</td>
+                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 text-slate-700">{k.notes || '-'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -636,42 +642,57 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
           </section>
         )}
 
-        {/* ======================= TAB 3: RINCIAN KETERAMPILAN ======================= */}
-        {activeTab === 'keterampilan' && (
-          <section className="mb-8">
-            <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 mb-3">
-              DAFTAR NILAI ASESMEN KETERAMPILAN (PRAKTIK UNJUK KERJA PJOK)
-            </h2>
+        {/* ======================= BAGIAN 3: RINCIAN KETERAMPILAN ======================= */}
+        {(activeTab === 'all' || activeTab === 'keterampilan') && (
+          <section className="report-sub-section">
+            <div className="mb-4">
+              <SchoolKopHeader
+                forceLight
+                title="III. DAFTAR NILAI ASESMEN KETERAMPILAN (PRAKTIK UNJUK KERJA)"
+                subtitle={
+                  <span className="font-semibold text-slate-700">
+                    Mata Pelajaran: {settings.subject || 'PJOK'} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear || '2024/2025'}
+                  </span>
+                }
+                rightMeta={
+                  <>
+                    <div><strong>Total Catatan:</strong> {filteredSkills.length}</div>
+                    <div><strong>Guru:</strong> {settings.teacherName || '-'}</div>
+                  </>
+                }
+              />
+            </div>
+
             {filteredSkills.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-[11px] border-collapse border border-slate-800">
+                <table className="w-full text-[11px] print:text-[8.5px] print:leading-snug border-collapse border border-slate-800">
                   <thead>
                     <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800 text-center">
-                      <th className="border border-slate-800 px-2 py-2 w-8">No</th>
-                      <th className="border border-slate-800 px-2 py-2 w-24">Tanggal</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Nama Siswa</th>
-                      <th className="border border-slate-800 px-2 py-2 w-16">Kelas</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Keterampilan Gerak / Olahraga</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Indikator Kinerja</th>
-                      <th className="border border-slate-800 px-2 py-2 w-16 font-mono font-black">Nilai</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Catatan Gerak</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-8 print:w-auto">No</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 w-24 print:w-auto">Tanggal</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Nama Siswa</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto">Kelas</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Keterampilan Gerak / Olahraga</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Indikator Kinerja</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto font-mono font-black">Nilai</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Catatan Gerak</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredSkills.map((s, idx) => (
                       <tr key={s.id} className="hover:bg-slate-50/50">
-                        <td className="border border-slate-800 px-2 py-1.5 text-center font-bold">{idx + 1}</td>
-                        <td className="border border-slate-800 px-2 py-1.5 text-center">{formatIndoDate(s.date)}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 font-bold text-slate-900">{s.studentName}</td>
-                        <td className="border border-slate-800 px-2 py-1.5 text-center">{classes.find((c) => c.id === s.classId)?.name || '-'}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 font-semibold text-slate-900">{s.topic}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 text-slate-700">
+                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-bold">{idx + 1}</td>
+                        <td className="border border-slate-800 px-2 py-1.5 print:px-1.5 print:py-1 text-center">{formatIndoDate(s.date)}</td>
+                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 font-bold text-slate-900">{s.studentName}</td>
+                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center">{classes.find((c) => c.id === s.classId)?.name || '-'}</td>
+                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 font-semibold text-slate-900">{s.topic}</td>
+                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 text-slate-700">
                           {s.indicators && s.indicators.length > 0
                             ? s.indicators.map((i) => i.name).join(', ')
                             : s.practiceType || '-'}
                         </td>
-                        <td className="border border-slate-800 px-2 py-1.5 text-center font-mono font-bold text-sm">{s.finalScore}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 text-slate-700">{s.notes || s.feedback || '-'}</td>
+                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono font-bold text-sm print:text-[9px]">{s.finalScore}</td>
+                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 text-slate-700">{s.notes || s.feedback || '-'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -685,24 +706,39 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
           </section>
         )}
 
-        {/* ======================= TAB 4: RINCIAN SIKAP ======================= */}
-        {activeTab === 'sikap' && (
-          <section className="mb-8">
-            <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 mb-3">
-              DAFTAR NILAI ASESMEN SIKAP (SPORTIVITAS & PROFIL PELAJAR PANCASILA)
-            </h2>
+        {/* ======================= BAGIAN 4: RINCIAN SIKAP ======================= */}
+        {(activeTab === 'all' || activeTab === 'sikap') && (
+          <section className="report-sub-section">
+            <div className="mb-4">
+              <SchoolKopHeader
+                forceLight
+                title="IV. DAFTAR NILAI ASESMEN SIKAP (SPORTIVITAS & PROFIL PELAJAR PANCASILA)"
+                subtitle={
+                  <span className="font-semibold text-slate-700">
+                    Mata Pelajaran: {settings.subject || 'PJOK'} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear || '2024/2025'}
+                  </span>
+                }
+                rightMeta={
+                  <>
+                    <div><strong>Total Catatan:</strong> {filteredAttitudes.length}</div>
+                    <div><strong>Guru:</strong> {settings.teacherName || '-'}</div>
+                  </>
+                }
+              />
+            </div>
+
             {filteredAttitudes.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-[11px] border-collapse border border-slate-800">
+                <table className="w-full text-[11px] print:text-[8.5px] print:leading-snug border-collapse border border-slate-800">
                   <thead>
                     <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800 text-center">
-                      <th className="border border-slate-800 px-2 py-2 w-8">No</th>
-                      <th className="border border-slate-800 px-2 py-2 w-24">Tanggal</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Nama Siswa</th>
-                      <th className="border border-slate-800 px-2 py-2 w-16">Kelas</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Aspek Sikap / Nilai Karakter</th>
-                      <th className="border border-slate-800 px-2 py-2 w-16 font-mono font-black">Nilai</th>
-                      <th className="border border-slate-800 px-3 py-2 text-left">Catatan Pengamatan Guru</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-8 print:w-auto">No</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 w-24 print:w-auto">Tanggal</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Nama Siswa</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto">Kelas</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Aspek Sikap / Nilai Karakter</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto font-mono font-black">Nilai</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Catatan Pengamatan Guru</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -717,17 +753,17 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                       const attitudeScore = Math.round((vals.reduce((x, y) => x + y, 0) / 20) * 100);
                       return (
                         <tr key={a.id} className="hover:bg-slate-50/50">
-                          <td className="border border-slate-800 px-2 py-1.5 text-center font-bold">{idx + 1}</td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center">{formatIndoDate(a.date)}</td>
-                          <td className="border border-slate-800 px-3 py-1.5 font-bold text-slate-900">{a.studentName}</td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center">{classes.find((c) => c.id === a.classId)?.name || '-'}</td>
-                          <td className="border border-slate-800 px-3 py-1.5 font-semibold text-slate-900">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-bold">{idx + 1}</td>
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1.5 print:py-1 text-center">{formatIndoDate(a.date)}</td>
+                          <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 font-bold text-slate-900">{a.studentName}</td>
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center">{classes.find((c) => c.id === a.classId)?.name || '-'}</td>
+                          <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 font-semibold text-slate-900">
                             Disiplin, Tanggung Jawab, Kerjasama, Sportivitas, Percaya Diri
                           </td>
-                          <td className="border border-slate-800 px-2 py-1.5 text-center font-mono font-bold text-sm">
+                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono font-bold text-sm print:text-[9px]">
                             {attitudeScore}
                           </td>
-                          <td className="border border-slate-800 px-3 py-1.5 text-slate-700">
+                          <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 text-slate-700">
                             {a.behaviorNotes || a.resultSummary || '-'}
                           </td>
                         </tr>
@@ -744,23 +780,61 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
           </section>
         )}
 
-        {/* ======================= TAB 5: LEMBAR PENGESAHAN NILAI ======================= */}
-        {(activeTab === 'leger' || activeTab === 'pengesahan') && (
-          <section className="pt-8 page-break-after">
-            <div className="border-t-2 border-slate-900 pt-6">
-              <div className="flex justify-between items-center text-xs text-slate-600 mb-8">
+        {/* ======================= BAGIAN 5: LEMBAR PENGESAHAN NILAI ======================= */}
+        {(activeTab === 'all' || activeTab === 'pengesahan') && (
+          <section className="report-sub-section pt-4 print:pt-0">
+            <div className="mb-4">
+              <SchoolKopHeader
+                forceLight
+                title="V. LEMBAR PENGESAHAN LAPORAN PENILAIAN CAPAIAN PEMBELAJARAN"
+                subtitle={
+                  <span className="font-semibold text-slate-700">
+                    Mata Pelajaran: {settings.subject || 'PJOK'} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear || '2024/2025'}
+                  </span>
+                }
+                rightMeta={
+                  <>
+                    <div><strong>KKTP:</strong> {kktpScore}</div>
+                    <div><strong>Rata-rata Kelas:</strong> {stats.avg || '-'}</div>
+                  </>
+                }
+              />
+            </div>
+
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-50 border border-slate-200 rounded-lg p-4 text-xs text-slate-700">
                 <div>
                   Laporan penilaian ini sah digunakan sebagai dasar pengisian nilai rapor semester dan
-                  evaluasi ketercapaian tujuan pembelajaran.
+                  evaluasi ketercapaian tujuan pembelajaran peserta didik.
                 </div>
-                <div className="font-semibold text-slate-800">
+                <div className="font-semibold text-slate-800 shrink-0">
                   Ditetapkan di: {settings.schoolName || 'Sekolah'}, {formatIndoDate(reportDate)}
                 </div>
               </div>
 
+              {/* Ringkasan Capaian Penilaian */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="border border-slate-300 rounded-lg p-3 text-center">
+                  <div className="text-lg font-black text-slate-900 font-mono">{studentGrades.length}</div>
+                  <div className="text-[11px] font-semibold text-slate-600">Total Murid</div>
+                </div>
+                <div className="border border-slate-300 rounded-lg p-3 text-center">
+                  <div className="text-lg font-black text-emerald-700 font-mono">{stats.avg}</div>
+                  <div className="text-[11px] font-semibold text-slate-600">Rata-rata Kelas</div>
+                </div>
+                <div className="border border-slate-300 rounded-lg p-3 text-center">
+                  <div className="text-lg font-black text-blue-700 font-mono">{stats.highest} / {stats.lowest}</div>
+                  <div className="text-[11px] font-semibold text-slate-600">Tertinggi / Terendah</div>
+                </div>
+                <div className="border border-slate-300 rounded-lg p-3 text-center">
+                  <div className="text-lg font-black text-teal-700 font-mono">{stats.passedPercent}%</div>
+                  <div className="text-[11px] font-semibold text-slate-600">Ketuntasan KKTP ({kktpScore})</div>
+                </div>
+              </div>
+
               {/* Tanda Tangan */}
-              <div className="grid grid-cols-2 gap-8 sm:gap-16 text-center text-xs">
-                <div className="space-y-16">
+              <div className="grid grid-cols-2 gap-8 sm:gap-16 pt-10 text-xs">
+                <div className="space-y-16 text-left">
                   <div>
                     <p className="font-semibold text-slate-700">Mengetahui,</p>
                     <p className="font-bold text-slate-900 uppercase">Kepala Sekolah</p>
@@ -775,10 +849,15 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                   </div>
                 </div>
 
-                <div className="space-y-16">
+                <div className="space-y-16 text-left justify-self-end min-w-[210px]">
                   <div>
-                    <p className="font-semibold text-slate-700">Guru Pengampu,</p>
-                    <p className="font-bold text-slate-900 uppercase">Mata Pelajaran PJOK</p>
+                    <p className="font-semibold text-slate-700">
+                      {settings.schoolName ? `${settings.schoolName.split(' ').slice(-1)[0]}, ` : ''}
+                      {formatIndoDate(reportDate)}
+                    </p>
+                    <p className="font-bold text-slate-900 uppercase">
+                      Guru Pengampu {settings.subject || 'PJOK'}
+                    </p>
                   </div>
                   <div>
                     <p className="font-bold underline text-slate-900 text-sm">
