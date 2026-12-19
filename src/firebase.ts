@@ -1,10 +1,19 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
-import firebaseConfig from '../firebase-applet-config.json';
+const firebaseConfig = {
+  apiKey: 'AIzaSyDDvtM9uhzkhwQMKRIjMZCrNq956RZq4HE',
+  authDomain: 'admin-guru-digital.firebaseapp.com',
+  projectId: 'admin-guru-digital',
+  storageBucket: 'admin-guru-digital.firebasestorage.app',
+  messagingSenderId: '1093990742166',
+  appId: '1:1093990742166:web:cf7a6e42fbba2ca54e6ab7',
+  measurementId: 'G-WBM26S14V7',
+};
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const firebaseProjectId = firebaseConfig.projectId;
+export const db = getFirestore(app);
 export const auth = getAuth(app);
 
 export enum OperationType {
