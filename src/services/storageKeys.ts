@@ -12,4 +12,5 @@ export const STORAGE_KEYS = {
   MENTORING: 'agd_mentoring',
   REFLECTIONS: 'agd_reflections',
   LAST_SYNC: 'agd_last_sync',
+  DUMMY_PURGED: 'agd_dummy_purged_v1',
 } as const;

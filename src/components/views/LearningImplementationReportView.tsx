@@ -23,6 +23,7 @@ import {
   Student,
   AppSettings,
 } from '../../types';
+import { formatPersonName } from '../../utils/formatPersonName';
 
 interface LearningImplementationReportProps {
   journals: TeachingJournal[];
@@ -795,7 +796,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                   </div>
                   <div>
                     <p className="font-bold underline text-slate-900 text-sm">
-                      {settings.principalName || 'Nama Kepala Sekolah'}
+                      {formatPersonName(settings.principalName, 'Nama Kepala Sekolah')}
                     </p>
                     <p className="text-slate-600 font-mono">
                       NIP. {settings.principalNip || '_________________________'}
@@ -815,7 +816,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                   </div>
                   <div>
                     <p className="font-bold underline text-slate-900 text-sm">
-                      {settings.teacherName || 'Nama Guru PJOK'}
+                      {formatPersonName(settings.teacherName, 'Nama Guru PJOK')}
                     </p>
                     <p className="text-slate-600 font-mono">
                       NIP. {settings.teacherNip || '_________________________'}

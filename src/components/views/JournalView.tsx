@@ -17,6 +17,7 @@ import {
 import { TeachingJournal, ClassItem, PeriodTime, AppSettings } from '../../types';
 import { getMaterialsForSemester } from '../../constants/materials';
 import { Modal } from '../ui/Modal';
+import { useConfirm } from '../../context/ConfirmContext';
 
 interface JournalViewProps {
   journals: TeachingJournal[];
@@ -200,6 +201,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
   onBatchDeleteJournals,
   onNavigateToDashboard,
 }) => {
+  const { confirmAction } = useConfirm();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedClassFilter, setSelectedClassFilter] = useState('all');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -455,7 +457,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
   };
 
   const handleDelete = async (journal: TeachingJournal) => {
-    if (confirm(`Hapus jurnal pertemuan "${journal.topic}" tanggal ${journal.date}?`)) {
+    if (await confirmAction(`Hapus jurnal pertemuan "${journal.topic}" tanggal ${journal.date}?`)) {
       await onDeleteJournal(journal.id);
       setSelectedIds((prev) => prev.filter((id) => id !== journal.id));
     }
@@ -517,7 +519,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
     const count = selectedIds.length;
-    if (confirm(`Apakah Anda yakin ingin menghapus ${count} jurnal mengajar yang dicentang?`)) {
+    if (await confirmAction(`Apakah Anda yakin ingin menghapus ${count} jurnal mengajar yang dicentang?`)) {
       if (onBatchDeleteJournals) {
         await onBatchDeleteJournals(selectedIds);
       } else {

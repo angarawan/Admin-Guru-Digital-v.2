@@ -17,6 +17,7 @@ import {
 import { ClassItem, Student, AppSettings, NavigationMenu } from '../../types';
 import { Modal } from '../ui/Modal';
 import { normalizeClassKey } from '../../services/storage';
+import { useConfirm } from '../../context/ConfirmContext';
 
 interface ClassesViewProps {
   classes: ClassItem[];
@@ -41,6 +42,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
   onNavigate,
   onSelectClassForStudents,
 }) => {
+  const { confirmAction } = useConfirm();
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingClass, setEditingClass] = useState<ClassItem | null>(null);
@@ -114,7 +116,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
         ? `Hapus kelas "${cls.name}"? Terdapat ${studentCount} murid di kelas ini yang akan otomatis dipindahkan ke kelas aktif pertama agar data tidak hilang.`
         : `Hapus kelas "${cls.name}"?`;
 
-    if (confirm(confirmMsg)) {
+    if (await confirmAction(confirmMsg)) {
       await onDeleteClass(cls.id);
       setSyncStatusMsg(`Kelas "${cls.name}" berhasil dihapus.`);
       setTimeout(() => setSyncStatusMsg(null), 4000);
@@ -142,9 +144,12 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
 
   const handleQuickResetPJOK = async () => {
     if (
-      confirm(
-        'Format Ulang Kelas ke Standar PJOK (X-1, X-2, XI-1, XI-2, XII-1)? Tindakan ini akan menyelaraskan seluruh daftar rombel ke penamaan standar PJOK tanpa demo Matematika lama.'
-      )
+      await confirmAction({
+        title: 'Terapkan Kelas Standar PJOK',
+        message: 'Tambahkan / format daftar kelas ke standar X-1, X-2, XI-1, XI-2, XII-1 (tanpa data murid/nilai dummy)?',
+        confirmLabel: 'Ya, Terapkan',
+        variant: 'primary',
+      })
     ) {
       setIsSyncing(true);
       try {

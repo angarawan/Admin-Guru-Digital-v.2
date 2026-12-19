@@ -14,7 +14,6 @@ import {
   CheckCircle2,
   Clock,
   AlertTriangle,
-  RotateCcw,
   Camera,
   MapPin,
   ExternalLink,
@@ -31,6 +30,8 @@ import {
 } from '../../types';
 import { Modal } from '../ui/Modal';
 import { SignaturePad } from '../ui/SignaturePad';
+import { useConfirm } from '../../context/ConfirmContext';
+import { formatPersonName } from '../../utils/formatPersonName';
 
 interface MentoringJournalViewProps {
   journals: MentoringJournal[];
@@ -40,7 +41,6 @@ interface MentoringJournalViewProps {
   onSaveJournal: (journal: MentoringJournal) => Promise<void>;
   onDeleteJournal: (id: string) => Promise<void>;
   onBatchDeleteJournals?: (ids: string[]) => Promise<void>;
-  onResetDefaultJournals?: () => void;
   onNavigateToDashboard?: () => void;
 }
 
@@ -52,9 +52,9 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
   onSaveJournal,
   onDeleteJournal,
   onBatchDeleteJournals,
-  onResetDefaultJournals,
   onNavigateToDashboard,
 }) => {
+  const { confirmAction } = useConfirm();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -234,12 +234,6 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
     }
   };
 
-  React.useEffect(() => {
-    if (journals.length === 0 && onResetDefaultJournals) {
-      onResetDefaultJournals();
-    }
-  }, [journals.length, onResetDefaultJournals]);
-
   const openAddModal = () => {
     setEditingJournal(null);
     const firstStudent = students[0];
@@ -324,7 +318,7 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
   };
 
   const handleDelete = async (journal: MentoringJournal) => {
-    if (confirm(`Hapus jurnal pendampingan nomor ${journal.journalNumber} untuk ${journal.studentName}?`)) {
+    if (await confirmAction(`Hapus jurnal pendampingan nomor ${journal.journalNumber} untuk ${journal.studentName}?`)) {
       await onDeleteJournal(journal.id);
       setSelectedIds((prev) => prev.filter((id) => id !== journal.id));
     }
@@ -359,7 +353,7 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
     const count = selectedIds.length;
-    if (confirm(`Apakah Anda yakin ingin menghapus ${count} jurnal pendampingan yang dicentang?`)) {
+    if (await confirmAction(`Apakah Anda yakin ingin menghapus ${count} jurnal pendampingan yang dicentang?`)) {
       if (onBatchDeleteJournals) {
         await onBatchDeleteJournals(selectedIds);
       } else {
@@ -390,18 +384,6 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          {onResetDefaultJournals && (
-            <button
-              type="button"
-              onClick={onResetDefaultJournals}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-2xs transition-colors"
-              title="Muat kembali data contoh pendampingan"
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-              Muat Data Contoh
-            </button>
-          )}
-
           <button
             type="button"
             onClick={openAddModal}
@@ -642,7 +624,7 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
             <UserCheck className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
             <div className="space-y-1">
               <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada jurnal pendampingan murid yang tercatat.</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Anda dapat membuat catatan pendampingan baru atau memuat data contoh untuk simulasi.</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Klik tombol Buat Jurnal Baru untuk mencatat pendampingan murid.</p>
             </div>
             <div className="flex items-center justify-center gap-2 pt-2">
               <button
@@ -653,16 +635,6 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
                 <Plus className="w-4 h-4" />
                 Buat Jurnal Baru
               </button>
-              {onResetDefaultJournals && (
-                <button
-                  type="button"
-                  onClick={onResetDefaultJournals}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors shadow-2xs"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Muat Contoh Data
-                </button>
-              )}
             </div>
           </div>
         )}
@@ -1239,7 +1211,7 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
                 )}
                 <div className="text-center flex-1">
                   <h3 className="text-sm font-bold tracking-wider uppercase text-slate-900 font-sans">
-                    {settings.schoolName || 'SMA NEGERI CONTOH'}
+                    {settings.schoolName || 'Nama Sekolah'}
                   </h3>
                   <h2 className="text-base font-extrabold uppercase font-sans mt-0.5">
                     LEMBAR JURNAL PENDAMPINGAN SISWA
@@ -1348,7 +1320,7 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
                       <div className="h-16 border-b border-dashed border-slate-300 w-36 mx-auto" />
                     )}
                   </div>
-                  <p className="font-bold underline uppercase">{activeJournal.mentorTeacher}</p>
+                  <p className="font-bold underline">{formatPersonName(activeJournal.mentorTeacher, 'Guru Pendamping')}</p>
                   <p className="text-[10px] text-slate-500">NIP. {settings.teacherNip || '.....................'}</p>
                 </div>
               </div>

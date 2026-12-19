@@ -26,6 +26,8 @@ import {
   DEFAULT_ATTITUDE_ASSESSMENTS,
   DEFAULT_MENTORING_JOURNALS,
   DEFAULT_REFLECTIONS,
+  PJOK_STANDARD_CLASSES,
+  LEGACY_DUMMY_IDS,
 } from './initialData';
 
 import {
@@ -432,8 +434,8 @@ export function normalizeStudentItem(raw: any, classes: ClassItem[], index: numb
 // -------------------------------------------------------------
 export function getClasses(): ClassItem[] {
   let rawList = getStored<any[]>(STORAGE_KEYS.CLASSES, DEFAULT_CLASSES);
-  if (!Array.isArray(rawList) || rawList.length === 0) {
-    rawList = DEFAULT_CLASSES;
+  if (!Array.isArray(rawList)) {
+    rawList = [];
   }
 
   const oldDemoNames: Record<string, string> = {
@@ -547,8 +549,8 @@ export async function deleteClass(id: string, reassignToClassId?: string): Promi
 export function getStudents(): Student[] {
   const classes = getClasses();
   let rawList = getStored<any[]>(STORAGE_KEYS.STUDENTS, DEFAULT_STUDENTS);
-  if (!Array.isArray(rawList) || rawList.length === 0) {
-    rawList = DEFAULT_STUDENTS;
+  if (!Array.isArray(rawList)) {
+    rawList = [];
   }
 
   const seenIds = new Set<string>();
@@ -651,25 +653,18 @@ export async function syncAllClassesWithData(): Promise<{ studentsSynced: number
 }
 
 /**
- * Resets all classes and demo items to standard PJOK classes
+ * Resets class names to standard PJOK classes without adding dummy students or grades
  */
 export async function resetClassesToPJOKDefaults(): Promise<void> {
-  setStored(STORAGE_KEYS.CLASSES, DEFAULT_CLASSES);
-  setStored(STORAGE_KEYS.STUDENTS, DEFAULT_STUDENTS);
-  setStored(STORAGE_KEYS.SCHEDULES, DEFAULT_SCHEDULE);
-  setStored(STORAGE_KEYS.ATTENDANCE, DEFAULT_ATTENDANCE);
-  setStored(STORAGE_KEYS.JOURNALS, DEFAULT_JOURNALS);
-  setStored(STORAGE_KEYS.KNOWLEDGE, DEFAULT_KNOWLEDGE_ASSESSMENTS);
-  setStored(STORAGE_KEYS.SKILLS, DEFAULT_SKILL_ASSESSMENTS);
-  setStored(STORAGE_KEYS.ATTITUDES, DEFAULT_ATTITUDE_ASSESSMENTS);
+  setStored(STORAGE_KEYS.CLASSES, PJOK_STANDARD_CLASSES);
   const settings = getSettings();
-  settings.subject = 'PJOK';
+  settings.subject = settings.subject || 'PJOK';
   setStored(STORAGE_KEYS.SETTINGS, settings);
 
   if (auth.currentUser && auth.currentUser.emailVerified) {
-    await runCloudWrite('reset default', async () => {
-      if (auth.currentUser) {
-        await pushAllLocalToCloud(auth.currentUser);
+    await runCloudWrite('reset kelas standar', async (uid) => {
+      for (const cls of PJOK_STANDARD_CLASSES) {
+        await syncClassToCloud(uid, cls);
       }
     });
   }
@@ -1161,16 +1156,12 @@ export const deleteAttitudeAssessmentsBatch = deleteAttitudeBatch;
 // MENTORING JOURNAL (JURNAL PENDAMPINGAN)
 export function getMentoringJournals(): MentoringJournal[] {
   const data = getStored<MentoringJournal[]>(STORAGE_KEYS.MENTORING, DEFAULT_MENTORING_JOURNALS);
-  if (!data || !Array.isArray(data) || data.length === 0) {
-    setStored(STORAGE_KEYS.MENTORING, DEFAULT_MENTORING_JOURNALS);
-    return DEFAULT_MENTORING_JOURNALS;
-  }
-  return data;
+  return Array.isArray(data) ? data : [];
 }
 
 export function resetMentoringJournals(): MentoringJournal[] {
-  setStored(STORAGE_KEYS.MENTORING, DEFAULT_MENTORING_JOURNALS);
-  return DEFAULT_MENTORING_JOURNALS;
+  setStored(STORAGE_KEYS.MENTORING, []);
+  return [];
 }
 
 export async function saveMentoringJournal(journal: MentoringJournal): Promise<void> {
@@ -1543,3 +1534,131 @@ export function applyCrossDeviceSyncFromUrl(): boolean {
     return false;
   }
 }
+
+// -------------------------------------------------------------
+// ONE-TIME CLEANUP OF LEGACY DUMMY DATA (LOCAL & CLOUD)
+// -------------------------------------------------------------
+export async function purgeKnownDummyData(force = false): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  if (!force && localStorage.getItem(STORAGE_KEYS.DUMMY_PURGED) === 'true') {
+    return false;
+  }
+
+  let changed = false;
+  const cloudDeletes: Array<{ col: string; ids: string[] }> = [];
+
+  const filterDummyCollection = <T extends { id: string }>(
+    storageKey: string,
+    dummyIds: readonly string[],
+    cloudCol: string
+  ): T[] => {
+    const raw = getStored<T[]>(storageKey, []);
+    if (!Array.isArray(raw)) return [];
+    const dummySet = new Set(dummyIds);
+    const removedIds: string[] = [];
+    const kept = raw.filter((item) => {
+      if (item && dummySet.has(item.id)) {
+        removedIds.push(item.id);
+        return false;
+      }
+      return true;
+    });
+    if (removedIds.length > 0) {
+      setStored(storageKey, kept);
+      cloudDeletes.push({ col: cloudCol, ids: removedIds });
+      changed = true;
+    }
+    return kept;
+  };
+
+  const keptStudents = filterDummyCollection<Student>(STORAGE_KEYS.STUDENTS, LEGACY_DUMMY_IDS.students, 'students');
+  const keptSchedules = filterDummyCollection<ScheduleItem>(STORAGE_KEYS.SCHEDULES, LEGACY_DUMMY_IDS.schedules, 'schedules');
+  const keptAttendance = filterDummyCollection<AttendanceRecord>(STORAGE_KEYS.ATTENDANCE, LEGACY_DUMMY_IDS.attendance, 'attendance');
+  const keptJournals = filterDummyCollection<TeachingJournal>(STORAGE_KEYS.JOURNALS, LEGACY_DUMMY_IDS.journals, 'journals');
+  const keptKnowledge = filterDummyCollection<KnowledgeAssessment>(STORAGE_KEYS.KNOWLEDGE, LEGACY_DUMMY_IDS.knowledge, 'knowledge_assessments');
+  const keptSkills = filterDummyCollection<SkillAssessment>(STORAGE_KEYS.SKILLS, LEGACY_DUMMY_IDS.skills, 'skill_assessments');
+  const keptAttitudes = filterDummyCollection<AttitudeAssessment>(STORAGE_KEYS.ATTITUDES, LEGACY_DUMMY_IDS.attitudes, 'attitude_assessments');
+  const keptMentoring = filterDummyCollection<MentoringJournal>(STORAGE_KEYS.MENTORING, LEGACY_DUMMY_IDS.mentoring, 'mentoring');
+  const keptReflections = filterDummyCollection<ReflectionCard>(STORAGE_KEYS.REFLECTIONS, LEGACY_DUMMY_IDS.reflections, 'reflections');
+
+  // Only remove dummy classes that are not referenced by any remaining real records
+  const referencedClassIds = new Set<string>();
+  keptStudents.forEach((s) => s.classId && referencedClassIds.add(s.classId));
+  keptSchedules.forEach((s) => s.classId && referencedClassIds.add(s.classId));
+  keptAttendance.forEach((a) => a.classId && referencedClassIds.add(a.classId));
+  keptJournals.forEach((j) => {
+    if (j.classId) referencedClassIds.add(j.classId);
+    j.classIds?.forEach((cid) => cid && referencedClassIds.add(cid));
+  });
+  keptKnowledge.forEach((k) => k.classId && referencedClassIds.add(k.classId));
+  keptSkills.forEach((sk) => sk.classId && referencedClassIds.add(sk.classId));
+  keptAttitudes.forEach((at) => at.classId && referencedClassIds.add(at.classId));
+  keptMentoring.forEach((m) => m.classId && referencedClassIds.add(m.classId));
+  keptReflections.forEach((r) => r.classId && referencedClassIds.add(r.classId));
+
+  const rawClasses = getStored<ClassItem[]>(STORAGE_KEYS.CLASSES, []);
+  if (Array.isArray(rawClasses)) {
+    const dummyClassSet = new Set<string>(LEGACY_DUMMY_IDS.classes);
+    const removedClassIds: string[] = [];
+    const keptClasses = rawClasses.filter((cls) => {
+      if (cls && dummyClassSet.has(cls.id) && !referencedClassIds.has(cls.id)) {
+        removedClassIds.push(cls.id);
+        return false;
+      }
+      return true;
+    });
+    if (removedClassIds.length > 0) {
+      setStored(STORAGE_KEYS.CLASSES, keptClasses);
+      cloudDeletes.push({ col: 'classes', ids: removedClassIds });
+      changed = true;
+    }
+  }
+
+  // Clean exact untouched demo placeholder fields in settings
+  const currentSettings = getStored<AppSettings>(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
+  let settingsChanged = false;
+  const cleanedSettings: AppSettings = { ...DEFAULT_SETTINGS, ...currentSettings };
+  if (cleanedSettings.teacherName === 'Guru PJOK, S.Pd') {
+    cleanedSettings.teacherName = '';
+    settingsChanged = true;
+  }
+  if (cleanedSettings.teacherNip === '19850715 201001 1 012') {
+    cleanedSettings.teacherNip = '';
+    settingsChanged = true;
+  }
+  if (cleanedSettings.principalName === 'Dr. H. Ahmad Dahlan, M.Pd') {
+    cleanedSettings.principalName = '';
+    settingsChanged = true;
+  }
+  if (cleanedSettings.principalNip === '19680315 199303 1 002') {
+    cleanedSettings.principalNip = '';
+    settingsChanged = true;
+  }
+  if (cleanedSettings.schoolName === 'SMA / SMK Negeri 1') {
+    cleanedSettings.schoolName = '';
+    settingsChanged = true;
+  }
+  if (settingsChanged) {
+    setStored(STORAGE_KEYS.SETTINGS, cleanedSettings);
+    changed = true;
+  }
+
+  localStorage.setItem(STORAGE_KEYS.DUMMY_PURGED, 'true');
+
+  const uid = getSignedInUid();
+  if (uid && (cloudDeletes.length > 0 || settingsChanged)) {
+    try {
+      for (const del of cloudDeletes) {
+        await deleteCloudBatch(uid, del.col, del.ids);
+      }
+      if (settingsChanged) {
+        await syncSettingsToCloud(uid, cleanedSettings);
+      }
+    } catch (err) {
+      console.error('Gagal membersihkan data dummy di Cloud:', err);
+    }
+  }
+
+  return changed;
+}
+

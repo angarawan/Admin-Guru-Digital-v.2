@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { ScheduleItem, ClassItem, PeriodTime, DayOfWeek, AppSettings } from '../../types';
 import { Modal } from '../ui/Modal';
+import { useConfirm } from '../../context/ConfirmContext';
 
 interface ScheduleViewProps {
   schedules: ScheduleItem[];
@@ -31,6 +32,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   onDeleteSchedule,
   onBatchDeleteSchedules,
 }) => {
+  const { confirmAction } = useConfirm();
   const days: DayOfWeek[] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('all');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -111,7 +113,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   };
 
   const handleDelete = async (sch: ScheduleItem) => {
-    if (confirm(`Hapus jadwal ${sch.subject} hari ${sch.day}?`)) {
+    if (await confirmAction(`Hapus jadwal ${sch.subject} hari ${sch.day}?`)) {
       await onDeleteSchedule(sch.id);
       setSelectedIds((prev) => prev.filter((id) => id !== sch.id));
     }
@@ -142,7 +144,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
     const count = selectedIds.length;
-    if (confirm(`Apakah Anda yakin ingin menghapus ${count} jadwal pelajaran yang dicentang?`)) {
+    if (await confirmAction(`Apakah Anda yakin ingin menghapus ${count} jadwal pelajaran yang dicentang?`)) {
       if (onBatchDeleteSchedules) {
         await onBatchDeleteSchedules(selectedIds);
       } else {

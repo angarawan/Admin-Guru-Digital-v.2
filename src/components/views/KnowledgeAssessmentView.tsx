@@ -31,6 +31,7 @@ import {
   ImportedGradeItem,
   MissingStudentBehavior,
 } from '../ui/ExternalSpreadsheetImportModal';
+import { useConfirm } from '../../context/ConfirmContext';
 
 interface KnowledgeAssessmentViewProps {
   students: Student[];
@@ -63,6 +64,7 @@ export const KnowledgeAssessmentView: React.FC<KnowledgeAssessmentViewProps> = (
   onBatchDeleteAssessments,
   onNavigateToDashboard,
 }) => {
+  const { confirmAction } = useConfirm();
   const assessmentTypes: KnowledgeAssessment['assessmentType'][] = [
     'Formatif',
     'Sumatif',
@@ -292,7 +294,7 @@ export const KnowledgeAssessmentView: React.FC<KnowledgeAssessmentViewProps> = (
   const handleDeleteSelected = async () => {
     if (selectedStudentIds.length === 0) return;
     const count = selectedStudentIds.length;
-    if (confirm(`Apakah Anda yakin ingin menghapus/mengosongkan nilai untuk ${count} murid yang dicentang?`)) {
+    if (await confirmAction(`Apakah Anda yakin ingin menghapus/mengosongkan nilai untuk ${count} murid yang dicentang?`)) {
       const recordIdsToDelete: string[] = [];
       selectedStudentIds.forEach((studentId) => {
         const found = existingAssessments.find((a) => matchesCurrentRecord(a, studentId));

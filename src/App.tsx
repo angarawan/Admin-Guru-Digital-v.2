@@ -52,7 +52,6 @@ import {
   deleteAttitudeAssessment,
   deleteAttitudeAssessmentsBatch,
   getMentoringJournals,
-  resetMentoringJournals,
   saveMentoringJournal,
   deleteMentoringJournal,
   deleteMentoringJournalsBatch,
@@ -67,6 +66,7 @@ import {
   applyCrossDeviceSyncFromUrl,
   forcePushLocalDataToCloud,
   forcePullCloudDataToLocal,
+  purgeKnownDummyData,
 } from './services/storage';
 import {
   initializeCloudSession,
@@ -150,16 +150,6 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Ensure initial mentoring records are loaded if empty
-  useEffect(() => {
-    if (mentoringJournals.length === 0) {
-      const init = getMentoringJournals();
-      if (init && init.length > 0) {
-        setMentoringJournals(init);
-      }
-    }
-  }, [mentoringJournals.length]);
-
   // Apply cross-device sync link if present, then auto-sync with Google Spreadsheet on startup
   useEffect(() => {
     const initSyncAndIntegrity = async () => {
@@ -174,6 +164,11 @@ export default function App() {
         if (res.success) {
           reloadAllLocalData();
         }
+      }
+
+      const dummyPurged = await purgeKnownDummyData();
+      if (dummyPurged) {
+        reloadAllLocalData();
       }
 
       const integrity = await syncAllClassesWithData();
@@ -206,6 +201,7 @@ export default function App() {
     void initializeCloudSession(user)
       .then(async (outcome) => {
         if (cancelled) return;
+        await purgeKnownDummyData(true);
         reloadAllLocalData();
         const integrity = await syncAllClassesWithData();
         if (integrity.studentsSynced > 0 || integrity.journalsSynced > 0) {
@@ -286,6 +282,7 @@ export default function App() {
   const handleForcePullCloud = async () => {
     const res = await forcePullCloudDataToLocal();
     if (res.success) {
+      await purgeKnownDummyData(true);
       reloadAllLocalData();
     }
     return res;
@@ -732,10 +729,6 @@ export default function App() {
               onSaveJournal={handleSaveMentoringJournal}
               onDeleteJournal={handleDeleteMentoringJournal}
               onBatchDeleteJournals={handleBatchDeleteMentoring}
-              onResetDefaultJournals={() => {
-                resetMentoringJournals();
-                setMentoringJournals(getMentoringJournals());
-              }}
               onNavigateToDashboard={() => setCurrentMenu('dashboard')}
             />
           )}

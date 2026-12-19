@@ -3,9 +3,6 @@ import {
   FileSpreadsheet,
   Download,
   Printer,
-  Filter,
-  Calendar,
-  Users,
 } from 'lucide-react';
 import {
   Student,
@@ -15,6 +12,7 @@ import {
 } from '../../types';
 import { normalizeClassKey } from '../../services/storage';
 import { SchoolKopHeader } from '../ui/SchoolKopHeader';
+import { formatPersonName } from '../../utils/formatPersonName';
 
 interface AttendanceRecapViewProps {
   students: Student[];
@@ -97,12 +95,15 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
     return Array.from(dateSet).sort((a, b) => a.localeCompare(b));
   }, [filteredAttendance]);
 
-  const formatDateShort = (dateStr: string) => {
+  const formatDateStacked = (dateStr: string) => {
     const parts = dateStr.split('-');
     if (parts.length === 3) {
-      return `${parts[2]}/${parts[1]}`;
+      return {
+        dayMonth: `${parts[2]}/${parts[1]}`,
+        year: parts[0],
+      };
     }
-    return dateStr;
+    return { dayMonth: dateStr, year: '' };
   };
 
   // Aggregate attendance per student including per-date map and weighted score
@@ -248,6 +249,14 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
 
   return (
     <div className="space-y-5">
+      <style>{`
+        @media print {
+          @page {
+            size: A4 landscape;
+            margin: 3cm 2.5cm 3cm 2.5cm;
+          }
+        }
+      `}</style>
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4 no-print">
         <div>
@@ -393,64 +402,76 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
 
         {/* Attendance Recap Table (Per Tanggal + Jumlah Semua, Tanpa NIS) */}
         <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg print:border-slate-800 print:rounded-none">
-          <table className="w-full text-left text-xs print:text-[8.5px] print:leading-snug text-slate-800 dark:text-slate-200 border-collapse">
-            <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] print:text-[8px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider border-b border-slate-300 dark:border-slate-700">
+          <table className="w-full text-left text-xs print:text-[8px] print:leading-tight text-slate-800 dark:text-slate-200 border-collapse">
+            <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] print:text-[7.5px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider print:tracking-normal border-b border-slate-300 dark:border-slate-700">
               <tr className="border-b border-slate-200 dark:border-slate-700">
-                <th rowSpan={2} className="py-2 px-2.5 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 align-middle">
+                <th rowSpan={2} className="py-2 px-1.5 print:px-1 print:py-1 text-center w-8 print:w-[20px] border-r border-slate-200 dark:border-slate-700 align-middle">
                   No
                 </th>
                 <th
                   rowSpan={2}
-                  className="sticky left-0 z-20 bg-slate-100 dark:bg-slate-800 py-2 px-3 print:px-1.5 print:py-1 min-w-[160px] sm:min-w-[210px] print:min-w-0 border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)] align-middle"
+                  className="sticky left-0 z-20 bg-slate-100 dark:bg-slate-800 py-2 px-3 print:px-1.5 print:py-1 min-w-[160px] sm:min-w-[200px] print:min-w-0 whitespace-nowrap border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)] align-middle"
                 >
                   Nama Murid
                 </th>
                 <th
                   colSpan={Math.max(1, uniqueDates.length)}
-                  className="py-1.5 px-2 print:px-1 print:py-1 text-center border-r border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/80"
+                  className="py-1.5 px-1.5 print:px-1 print:py-0.5 text-center border-r border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/80"
                 >
                   Kehadiran Per Tanggal ({uniqueDates.length} Pertemuan)
                 </th>
-                <th colSpan={7} className="py-1.5 px-2 print:px-1 print:py-1 text-center bg-blue-50/60 dark:bg-blue-950/30">
+                <th colSpan={7} className="py-1.5 px-1.5 print:px-1 print:py-0.5 text-center bg-blue-50/60 dark:bg-blue-950/30 whitespace-nowrap">
                   Jumlah Keseluruhan
                 </th>
               </tr>
               <tr>
                 {uniqueDates.length > 0 ? (
-                  uniqueDates.map((d) => (
-                    <th
-                      key={d}
-                      title={`Tanggal: ${d}`}
-                      className="py-1.5 px-1.5 print:px-0.5 print:py-1 text-center min-w-[44px] print:min-w-0 font-mono text-[10px] print:text-[7.5px] border-r border-slate-200 dark:border-slate-700 whitespace-nowrap"
-                    >
-                      {formatDateShort(d)}
-                    </th>
-                  ))
+                  uniqueDates.map((d) => {
+                    const { dayMonth, year } = formatDateStacked(d);
+                    return (
+                      <th
+                        key={d}
+                        title={`Tanggal: ${d}`}
+                        className="py-1 px-0.5 print:px-[2px] print:py-0.5 text-center w-8 print:w-[21px] font-mono text-[9px] print:text-[6.5px] leading-[1.05] border-r border-slate-200 dark:border-slate-700 whitespace-nowrap"
+                      >
+                        <div className="block">{dayMonth}</div>
+                        {year && (
+                          <div className="block text-[8px] print:text-[5.5px] font-normal text-slate-500 dark:text-slate-400">
+                            {year}
+                          </div>
+                        )}
+                      </th>
+                    );
+                  })
                 ) : (
                   <th className="py-1.5 px-3 text-center text-[10px] font-normal text-slate-400 border-r border-slate-200 dark:border-slate-700">
                     Belum ada catatan tanggal
                   </th>
                 )}
-                <th className="py-1.5 px-2 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300">
+                <th className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-7 print:w-[19px] border-r border-slate-200 dark:border-slate-700 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300">
                   H
                 </th>
-                <th className="py-1.5 px-2 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-blue-50/60 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300">
+                <th className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-7 print:w-[19px] border-r border-slate-200 dark:border-slate-700 bg-blue-50/60 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300">
                   S
                 </th>
-                <th className="py-1.5 px-2 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-amber-50/60 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300">
+                <th className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-7 print:w-[19px] border-r border-slate-200 dark:border-slate-700 bg-amber-50/60 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300">
                   I
                 </th>
-                <th className="py-1.5 px-2 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-rose-50/60 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300">
+                <th className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-7 print:w-[19px] border-r border-slate-200 dark:border-slate-700 bg-rose-50/60 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300">
                   A
                 </th>
-                <th className="py-1.5 px-2 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-purple-50/60 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300">
+                <th className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-7 print:w-[19px] border-r border-slate-200 dark:border-slate-700 bg-purple-50/60 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300">
                   T
                 </th>
-                <th className="py-1.5 px-2 print:px-1 print:py-1 text-center w-14 print:w-auto border-r border-slate-200 dark:border-slate-700">
+                <th className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-10 print:w-[26px] border-r border-slate-200 dark:border-slate-700 leading-tight">
                   Total
                 </th>
-                <th className="py-1.5 px-2.5 print:px-1 print:py-1 text-center w-20 print:w-auto" title="[(H×1,00)+(S×0,90)+(I×0,80)+(A×0,00)] / Total × 100">
-                  Nilai (%)
+                <th
+                  className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-14 print:w-[34px] leading-tight"
+                  title="[(H×1,00)+(S×0,90)+(I×0,80)+(A×0,00)] / Total × 100"
+                >
+                  <span className="print:block">Nilai</span>
+                  <span className="print:block print:text-[6px]">(%)</span>
                 </th>
               </tr>
             </thead>
@@ -460,14 +481,14 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
                   const isWarning = item.percentage < 75 && item.total > 0;
                   return (
                     <tr key={item.student.id} className="group hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
-                      <td className="py-2 px-2.5 text-center font-mono text-slate-500 dark:text-slate-400 tabular-nums border-r border-slate-200 dark:border-slate-700">
+                      <td className="py-1.5 px-1.5 print:py-0.5 print:px-1 text-center font-mono text-slate-500 dark:text-slate-400 tabular-nums border-r border-slate-200 dark:border-slate-700">
                         {idx + 1}
                       </td>
-                      <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/95 py-2 px-3 font-semibold text-slate-900 dark:text-white border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)]">
+                      <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/95 py-1.5 px-3 print:py-0.5 print:px-1.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)]">
                         {item.student.name}
                       </td>
 
-                      {/* Per-date cells: langsung hurufnya saja tanpa kotak */}
+                      {/* Per-date cells: langsung hurufnya saja tanpa kotak, lebar rapat seukuran huruf */}
                       {uniqueDates.length > 0 ? (
                         uniqueDates.map((d) => {
                           const stVal = item.byDate[d];
@@ -475,7 +496,7 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
                             <td
                               key={d}
                               title={`${item.student.name} (${d}): ${stVal || 'Tidak ada catatan'}`}
-                              className={`py-2 px-1.5 text-center font-mono text-xs border-r border-slate-200 dark:border-slate-700 ${
+                              className={`py-1.5 px-0.5 print:py-0.5 print:px-[2px] text-center font-mono text-xs print:text-[8px] border-r border-slate-200 dark:border-slate-700 whitespace-nowrap ${
                                 stVal ? getDateTextClass(stVal) : 'text-slate-300 dark:text-slate-600'
                               }`}
                             >
@@ -484,33 +505,33 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
                           );
                         })
                       ) : (
-                        <td className="py-2 px-3 text-center text-slate-400 border-r border-slate-200 dark:border-slate-700">
+                        <td className="py-1.5 px-2 print:py-0.5 text-center text-slate-400 border-r border-slate-200 dark:border-slate-700">
                           -
                         </td>
                       )}
 
                       {/* Totals H, S, I, A, T, Total, % */}
-                      <td className="py-2 px-2 text-center font-mono font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50/20 dark:bg-emerald-950/20 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                      <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50/20 dark:bg-emerald-950/20 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                         {item.h}
                       </td>
-                      <td className="py-2 px-2 text-center font-mono text-blue-700 dark:text-blue-400 bg-blue-50/20 dark:bg-blue-950/20 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                      <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono text-blue-700 dark:text-blue-400 bg-blue-50/20 dark:bg-blue-950/20 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                         {item.s}
                       </td>
-                      <td className="py-2 px-2 text-center font-mono text-amber-700 dark:text-amber-400 bg-amber-50/20 dark:bg-amber-950/20 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                      <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono text-amber-700 dark:text-amber-400 bg-amber-50/20 dark:bg-amber-950/20 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                         {item.i}
                       </td>
-                      <td className="py-2 px-2 text-center font-mono text-rose-700 dark:text-rose-400 bg-rose-50/20 dark:bg-rose-950/20 border-r border-slate-200 dark:border-slate-700 tabular-nums font-bold">
+                      <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono text-rose-700 dark:text-rose-400 bg-rose-50/20 dark:bg-rose-950/20 border-r border-slate-200 dark:border-slate-700 tabular-nums font-bold">
                         {item.a}
                       </td>
-                      <td className="py-2 px-2 text-center font-mono text-purple-700 dark:text-purple-400 bg-purple-50/20 dark:bg-purple-950/20 border-r border-slate-200 dark:border-slate-700 tabular-nums font-bold">
+                      <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono text-purple-700 dark:text-purple-400 bg-purple-50/20 dark:bg-purple-950/20 border-r border-slate-200 dark:border-slate-700 tabular-nums font-bold">
                         {item.t}
                       </td>
-                      <td className="py-2 px-2 text-center font-mono font-semibold text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                      <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono font-semibold text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                         {item.total}
                       </td>
-                      <td className="py-2 px-2 text-center font-mono tabular-nums">
+                      <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono tabular-nums whitespace-nowrap">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded font-bold text-[11px] ${
+                          className={`inline-block px-1.5 py-0.5 print:px-0 print:py-0 print:border-0 print:bg-transparent rounded font-bold text-[10.5px] print:text-[8px] ${
                             isWarning
                               ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 font-extrabold border border-rose-300 dark:border-rose-800'
                               : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
@@ -531,11 +552,11 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
               )}
             </tbody>
             {studentStats.length > 0 && (
-              <tfoot className="bg-slate-100/90 dark:bg-slate-800/90 border-t-2 border-slate-300 dark:border-slate-600 font-bold text-[11px]">
+              <tfoot className="bg-slate-100/90 dark:bg-slate-800/90 border-t-2 border-slate-300 dark:border-slate-600 font-bold text-[11px] print:text-[7.5px]">
                 <tr>
                   <td
                     colSpan={2}
-                    className="sticky left-0 z-10 bg-slate-100 dark:bg-slate-800 py-2.5 px-3 text-right uppercase tracking-wider text-slate-700 dark:text-slate-200 border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)]"
+                    className="sticky left-0 z-10 bg-slate-100 dark:bg-slate-800 py-2 px-3 print:py-1 print:px-1.5 text-right uppercase tracking-wider print:tracking-normal whitespace-nowrap text-slate-700 dark:text-slate-200 border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)]"
                   >
                     Jumlah Semua ({studentStats.length} Murid)
                   </td>
@@ -546,34 +567,34 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
                         <td
                           key={d}
                           title={`${d}: ${info?.detail || '-'}`}
-                          className="py-2 px-1 text-center font-mono text-[10px] text-slate-700 dark:text-slate-200 border-r border-slate-200 dark:border-slate-700 tabular-nums"
+                          className="py-1.5 px-0.5 print:py-0.5 print:px-[1px] text-center font-mono text-[9px] print:text-[6px] print:tracking-tighter text-slate-700 dark:text-slate-200 border-r border-slate-200 dark:border-slate-700 tabular-nums whitespace-nowrap"
                         >
                           {info ? `${info.present}/${info.marked}` : '-'}
                         </td>
                       );
                     })
                   ) : (
-                    <td className="py-2 px-2 text-center border-r border-slate-200 dark:border-slate-700">-</td>
+                    <td className="py-1.5 px-1 text-center border-r border-slate-200 dark:border-slate-700">-</td>
                   )}
-                  <td className="py-2 px-2 text-center font-mono text-emerald-700 dark:text-emerald-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                  <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono text-emerald-700 dark:text-emerald-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                     {classTotals.sumH}
                   </td>
-                  <td className="py-2 px-2 text-center font-mono text-blue-700 dark:text-blue-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                  <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono text-blue-700 dark:text-blue-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                     {classTotals.sumS}
                   </td>
-                  <td className="py-2 px-2 text-center font-mono text-amber-700 dark:text-amber-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                  <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono text-amber-700 dark:text-amber-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                     {classTotals.sumI}
                   </td>
-                  <td className="py-2 px-2 text-center font-mono text-rose-700 dark:text-rose-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                  <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono text-rose-700 dark:text-rose-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                     {classTotals.sumA}
                   </td>
-                  <td className="py-2 px-2 text-center font-mono text-purple-700 dark:text-purple-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                  <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono text-purple-700 dark:text-purple-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                     {classTotals.sumT}
                   </td>
-                  <td className="py-2 px-2 text-center font-mono text-slate-800 dark:text-slate-100 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                  <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono text-slate-800 dark:text-slate-100 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                     {classTotals.sumTotal}
                   </td>
-                  <td className="py-2 px-2 text-center font-mono text-blue-700 dark:text-blue-300 tabular-nums">
+                  <td className="py-1.5 px-1 print:py-0.5 print:px-[2px] text-center font-mono text-blue-700 dark:text-blue-300 tabular-nums whitespace-nowrap">
                     {classTotals.avgRate}%
                   </td>
                 </tr>
@@ -637,8 +658,8 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
             <p className="text-slate-500 dark:text-slate-400">Mengetahui,</p>
             <p className="font-semibold text-slate-800 dark:text-slate-200">Kepala Sekolah</p>
             <div className="h-16" />
-            <p className="font-bold underline uppercase text-slate-900 dark:text-white">
-              {settings.principalName || 'Dr. H. Ahmad Dahlan, M.Pd'}
+            <p className="font-bold underline text-slate-900 dark:text-white">
+              {formatPersonName(settings.principalName, 'Nama Kepala Sekolah')}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
               {settings.principalNip ? `NIP. ${settings.principalNip}` : 'NIP. .....................'}
@@ -649,8 +670,12 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
             <p className="text-slate-500 dark:text-slate-400">Tejakula, {formattedToday}</p>
             <p className="font-semibold text-slate-800 dark:text-slate-200">Guru Pengajar / Wali Kelas</p>
             <div className="h-16" />
-            <p className="font-bold underline uppercase text-slate-900 dark:text-white">{settings.teacherName || 'Guru Pengajar'}</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">NIP. {settings.teacherNip || '.....................'}</p>
+            <p className="font-bold underline text-slate-900 dark:text-white">
+              {formatPersonName(settings.teacherName, 'Guru Pengajar')}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+              NIP. {settings.teacherNip || '.....................'}
+            </p>
           </div>
         </div>
       </div>

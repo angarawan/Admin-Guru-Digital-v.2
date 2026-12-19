@@ -15,6 +15,7 @@ import {
   AppSettings,
 } from '../../types';
 import { normalizeClassKey } from '../../services/storage';
+import { useConfirm } from '../../context/ConfirmContext';
 
 interface AttitudeAssessmentViewProps {
   students: Student[];
@@ -37,6 +38,7 @@ export const AttitudeAssessmentView: React.FC<AttitudeAssessmentViewProps> = ({
   onBatchDeleteAssessments,
   onNavigateToDashboard,
 }) => {
+  const { confirmAction } = useConfirm();
   const todayStr = new Date().toISOString().split('T')[0];
 
   // Parameters
@@ -268,7 +270,7 @@ export const AttitudeAssessmentView: React.FC<AttitudeAssessmentViewProps> = ({
   const handleDeleteSelected = async () => {
     if (selectedStudentIds.length === 0) return;
     const count = selectedStudentIds.length;
-    if (confirm(`Apakah Anda yakin ingin menghapus/mengosongkan nilai sikap untuk ${count} murid yang dicentang?`)) {
+    if (await confirmAction(`Apakah Anda yakin ingin menghapus/mengosongkan nilai sikap untuk ${count} murid yang dicentang?`)) {
       const recordIdsToDelete: string[] = [];
       selectedStudentIds.forEach((studentId) => {
         const found = existingAssessments.find(

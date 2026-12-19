@@ -24,6 +24,7 @@ import {
 } from '../../types';
 import { normalizeClassKey } from '../../services/storage';
 import { SchoolKopHeader } from '../ui/SchoolKopHeader';
+import { formatPersonName } from '../../utils/formatPersonName';
 
 interface GradesRecapViewProps {
   students: Student[];
@@ -944,6 +945,14 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
 
   return (
     <div className="space-y-5">
+      <style>{`
+        @media print {
+          @page {
+            size: A4 landscape;
+            margin: 3cm 2.5cm 3cm 2.5cm;
+          }
+        }
+      `}</style>
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4 no-print">
         <div>
@@ -1251,12 +1260,12 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
             <table className="w-full text-left text-xs print:text-[8px] print:leading-snug text-slate-800 dark:text-slate-200 border-collapse">
               <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] print:text-[8px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider border-b border-slate-300 dark:border-slate-700">
                 <tr className="border-b border-slate-200 dark:border-slate-700">
-                  <th rowSpan={2} className="py-2 px-2.5 print:px-1 print:py-1 text-center w-10 print:w-auto border-r border-slate-200 dark:border-slate-700 align-middle">
+                  <th rowSpan={2} className="py-2 px-2 print:px-1 print:py-1 text-center w-9 print:w-[22px] border-r border-slate-200 dark:border-slate-700 align-middle">
                     No
                   </th>
                   <th
                     rowSpan={2}
-                    className="sticky left-0 z-20 bg-slate-100 dark:bg-slate-800 py-2 px-3 print:px-1.5 print:py-1 min-w-[165px] sm:min-w-[205px] print:min-w-0 border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)] align-middle"
+                    className="sticky left-0 z-20 bg-slate-100 dark:bg-slate-800 py-2 px-3 print:px-1.5 print:py-1 min-w-[165px] sm:min-w-[205px] print:min-w-0 whitespace-nowrap border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)] align-middle"
                   >
                     Nama Murid
                   </th>
@@ -1264,50 +1273,50 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
                     <th
                       key={tp.tpNumber}
                       colSpan={2}
-                      title={`Praktek: ${tp.praktekTopic || '-'} | Formatif: ${tp.formatifTopic || '-'}`}
-                      className="py-1.5 px-2 print:px-1 print:py-1 text-center border-r border-slate-300 dark:border-slate-600 bg-indigo-50/60 dark:bg-indigo-950/30 text-indigo-900 dark:text-indigo-200"
+                      title={`Praktek (P): ${tp.praktekTopic || '-'} | Formatif (F): ${tp.formatifTopic || '-'}`}
+                      className="py-1.5 px-1.5 print:px-0.5 print:py-0.5 text-center border-r border-slate-300 dark:border-slate-600 bg-indigo-50/60 dark:bg-indigo-950/30 text-indigo-900 dark:text-indigo-200 whitespace-nowrap"
                     >
                       {tp.label}
                     </th>
                   ))}
                   <th
                     rowSpan={2}
-                    className="py-2 px-2.5 print:px-1 print:py-1 text-center w-20 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 align-middle"
+                    className="py-2 px-2 print:px-1 print:py-1 text-center w-16 print:w-[34px] border-r border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 align-middle"
                     title="Rata-rata seluruh TP (Bobot 60%)"
                   >
-                    Rata² TP<br /><span className="text-[9px] print:text-[7px] font-normal">(60%)</span>
+                    Rata² TP<br /><span className="text-[9px] print:text-[6.5px] font-normal">(60%)</span>
                   </th>
                   <th
                     rowSpan={2}
-                    className="py-2 px-2.5 print:px-1 print:py-1 text-center w-16 print:w-auto border-r border-slate-200 dark:border-slate-700 align-middle"
+                    className="py-2 px-2 print:px-1 print:py-1 text-center w-14 print:w-[28px] border-r border-slate-200 dark:border-slate-700 align-middle"
                     title="Sumatif Tengah Semester (Bobot 10%)"
                   >
-                    STS<br /><span className="text-[9px] print:text-[7px] font-normal">(10%)</span>
+                    STS<br /><span className="text-[9px] print:text-[6.5px] font-normal">(10%)</span>
                   </th>
                   <th
                     rowSpan={2}
-                    className="py-2 px-2.5 print:px-1 print:py-1 text-center w-16 print:w-auto border-r border-slate-200 dark:border-slate-700 align-middle"
+                    className="py-2 px-2 print:px-1 print:py-1 text-center w-14 print:w-[28px] border-r border-slate-200 dark:border-slate-700 align-middle"
                     title="Sumatif Akhir Semester (Bobot 20%)"
                   >
-                    SAS<br /><span className="text-[9px] print:text-[7px] font-normal">(20%)</span>
+                    SAS<br /><span className="text-[9px] print:text-[6.5px] font-normal">(20%)</span>
                   </th>
                   <th
                     rowSpan={2}
-                    className="py-2 px-2.5 print:px-1 print:py-1 text-center w-20 print:w-auto border-r border-slate-200 dark:border-slate-700 align-middle"
+                    className="py-2 px-2 print:px-1 print:py-1 text-center w-16 print:w-[38px] border-r border-slate-200 dark:border-slate-700 align-middle"
                     title="Nilai Kehadiran: [(H×1,00)+(S×0,90)+(I×0,80)+(A×0,00)] / Total Pertemuan × 100 (Bobot 10%)"
                   >
-                    Kehadiran<br /><span className="text-[9px] print:text-[7px] font-normal">(10%)</span>
+                    Hadir<br /><span className="text-[9px] print:text-[6.5px] font-normal">(10%)</span>
                   </th>
                   <th
                     rowSpan={2}
-                    className="py-2 px-2.5 print:px-1 print:py-1 text-center w-20 print:w-auto border-r border-slate-200 dark:border-slate-700 bg-blue-100/70 dark:bg-blue-950/50 text-blue-950 dark:text-blue-200 align-middle"
+                    className="py-2 px-2 print:px-1 print:py-1 text-center w-16 print:w-[36px] border-r border-slate-200 dark:border-slate-700 bg-blue-100/70 dark:bg-blue-950/50 text-blue-950 dark:text-blue-200 align-middle"
                   >
                     Nilai Akhir
                   </th>
-                  <th rowSpan={2} className="py-2 px-2 print:px-1 print:py-1 text-center w-16 print:w-auto border-r border-slate-200 dark:border-slate-700 align-middle">
-                    Predikat
+                  <th rowSpan={2} className="py-2 px-1.5 print:px-1 print:py-1 text-center w-14 print:w-[28px] border-r border-slate-200 dark:border-slate-700 align-middle">
+                    Pred.
                   </th>
-                  <th rowSpan={2} className="py-2 px-3 print:px-1.5 print:py-1 min-w-[260px] print:min-w-0 align-middle">
+                  <th rowSpan={2} className="py-2 px-3 print:px-1.5 print:py-1 min-w-[240px] print:min-w-0 align-middle">
                     Deskripsi Umpan Balik Positif
                   </th>
                 </tr>
@@ -1315,16 +1324,16 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
                   {tpDefinitions.map((tp) => (
                     <React.Fragment key={`sub-${tp.tpNumber}`}>
                       <th
-                        title={tp.praktekTopic || 'Nilai Praktek'}
-                        className="py-1.5 px-2 print:px-1 print:py-0.5 text-center w-16 print:w-auto text-[10px] print:text-[7.5px] border-r border-slate-200 dark:border-slate-700 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300"
+                        title={tp.praktekTopic ? `Praktek: ${tp.praktekTopic}` : 'Nilai Praktek (P)'}
+                        className="py-1 px-1.5 print:px-0.5 print:py-0.5 text-center w-11 print:w-[26px] text-[10px] print:text-[7.5px] border-r border-slate-200 dark:border-slate-700 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300"
                       >
-                        Praktek
+                        P
                       </th>
                       <th
-                        title={tp.formatifTopic || 'Nilai Formatif'}
-                        className="py-1.5 px-2 print:px-1 print:py-0.5 text-center w-16 print:w-auto text-[10px] print:text-[7.5px] border-r border-slate-300 dark:border-slate-600 bg-sky-50/50 dark:bg-sky-950/20 text-sky-800 dark:text-sky-300"
+                        title={tp.formatifTopic ? `Formatif: ${tp.formatifTopic}` : 'Nilai Formatif (F)'}
+                        className="py-1 px-1.5 print:px-0.5 print:py-0.5 text-center w-11 print:w-[26px] text-[10px] print:text-[7.5px] border-r border-slate-300 dark:border-slate-600 bg-sky-50/50 dark:bg-sky-950/20 text-sky-800 dark:text-sky-300"
                       >
-                        Formatif
+                        F
                       </th>
                     </React.Fragment>
                   ))}
@@ -1334,10 +1343,10 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
                 {finalRecapData.length > 0 ? (
                   finalRecapData.map((d, idx) => (
                     <tr key={d.student.id} className="group hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
-                      <td className="py-2 px-2.5 text-center font-mono text-slate-400 dark:text-slate-500 tabular-nums border-r border-slate-200 dark:border-slate-700">
+                      <td className="py-1.5 px-2 print:py-1 print:px-1 text-center font-mono text-slate-400 dark:text-slate-500 tabular-nums border-r border-slate-200 dark:border-slate-700">
                         {idx + 1}
                       </td>
-                      <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/95 py-2 px-3 font-semibold text-slate-900 dark:text-white border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)]">
+                      <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/95 py-1.5 px-3 print:py-1 print:px-1.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-300 dark:border-slate-600 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)]">
                         {d.student.name}
                       </td>
 
@@ -1350,7 +1359,7 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
 
                         return (
                           <React.Fragment key={`val-${tIdx}`}>
-                            <td className="py-1.5 px-1.5 text-center font-mono text-emerald-800 dark:text-emerald-300 bg-emerald-50/15 dark:bg-emerald-950/10 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                            <td className="py-1.5 px-1 print:py-1 print:px-0.5 text-center font-mono print:text-[8px] text-emerald-800 dark:text-emerald-300 bg-emerald-50/15 dark:bg-emerald-950/10 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                               {isEditMode ? (
                                 <input
                                   type="number"
@@ -1371,7 +1380,7 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
                                 '-'
                               )}
                             </td>
-                            <td className="py-1.5 px-1.5 text-center font-mono text-sky-800 dark:text-sky-300 bg-sky-50/15 dark:bg-sky-950/10 border-r border-slate-300 dark:border-slate-600 tabular-nums">
+                            <td className="py-1.5 px-1 print:py-1 print:px-0.5 text-center font-mono print:text-[8px] text-sky-800 dark:text-sky-300 bg-sky-50/15 dark:bg-sky-950/10 border-r border-slate-300 dark:border-slate-600 tabular-nums">
                               {isEditMode ? (
                                 <input
                                   type="number"
@@ -1396,10 +1405,10 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
                         );
                       })}
 
-                      <td className="py-2 px-2 text-center font-mono font-semibold text-slate-800 dark:text-slate-200 bg-slate-50/60 dark:bg-slate-800/40 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                      <td className="py-1.5 px-1.5 print:py-1 print:px-1 text-center font-mono print:text-[8px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-50/60 dark:bg-slate-800/40 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                         {d.rataTP !== null ? d.rataTP : '-'}
                       </td>
-                      <td className="py-1.5 px-1.5 text-center font-mono text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                      <td className="py-1.5 px-1 print:py-1 print:px-0.5 text-center font-mono print:text-[8px] text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                         {isEditMode ? (
                           <input
                             type="number"
@@ -1426,7 +1435,7 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
                           '-'
                         )}
                       </td>
-                      <td className="py-1.5 px-1.5 text-center font-mono text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                      <td className="py-1.5 px-1 print:py-1 print:px-0.5 text-center font-mono print:text-[8px] text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                         {isEditMode ? (
                           <input
                             type="number"
@@ -1454,20 +1463,20 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
                         )}
                       </td>
                       <td
-                        className="py-2 px-2 text-center font-mono text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 tabular-nums"
+                        className="py-1.5 px-1.5 print:py-1 print:px-1 text-center font-mono print:text-[8px] text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 tabular-nums"
                         title={d.totalAtt > 0 ? `Dari ${d.totalAtt} pertemuan` : 'Belum ada data absensi'}
                       >
                         {d.attendanceScore !== null ? d.attendanceScore : '-'}
                       </td>
-                      <td className="py-2 px-2 text-center font-mono font-extrabold text-sm text-blue-950 dark:text-blue-300 bg-blue-50/50 dark:bg-blue-950/25 border-r border-slate-200 dark:border-slate-700 tabular-nums">
+                      <td className="py-1.5 px-1.5 print:py-1 print:px-1 text-center font-mono font-extrabold text-sm print:text-[8.5px] text-blue-950 dark:text-blue-300 bg-blue-50/50 dark:bg-blue-950/25 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                         {d.nilaiAkhir !== null ? d.nilaiAkhir : '-'}
                       </td>
-                      <td className="py-2 px-2 text-center font-bold border-r border-slate-200 dark:border-slate-700">
-                        <span className={`inline-block px-2 py-0.5 rounded text-[11px] ${getPredicateBadgeClass(d.predicate)}`}>
+                      <td className="py-1.5 px-1.5 print:py-1 print:px-1 text-center font-bold border-r border-slate-200 dark:border-slate-700">
+                        <span className={`inline-block px-2 py-0.5 print:px-1 print:py-0 rounded text-[11px] print:text-[8px] ${getPredicateBadgeClass(d.predicate)}`}>
                           {d.predicate}
                         </span>
                       </td>
-                      <td className="py-2 px-3 text-[11px] leading-relaxed text-slate-700 dark:text-slate-300">
+                      <td className="py-1.5 px-2.5 print:py-1 print:px-1.5 text-[11px] print:text-[7.5px] leading-relaxed print:leading-tight text-slate-700 dark:text-slate-300">
                         {d.description}
                       </td>
                     </tr>
@@ -1491,10 +1500,10 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
               <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider border-y border-slate-300 dark:border-slate-700">
                 <tr>
                   <th className="py-2.5 px-3 text-center w-12 border-r border-slate-200 dark:border-slate-700">No</th>
-                  <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-700">Nama Murid</th>
-                  <th className="py-2.5 px-3 text-center w-24 border-r border-slate-200 dark:border-slate-700">Formatif</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap border-r border-slate-200 dark:border-slate-700">Nama Murid</th>
+                  <th className="py-2.5 px-2 text-center w-16 border-r border-slate-200 dark:border-slate-700" title="Rata-rata Formatif (F)">F</th>
                   <th className="py-2.5 px-3 text-center w-24 border-r border-slate-200 dark:border-slate-700">Sumatif</th>
-                  <th className="py-2.5 px-3 text-center w-24 border-r border-slate-200 dark:border-slate-700">Tugas</th>
+                  <th className="py-2.5 px-2 text-center w-16 border-r border-slate-200 dark:border-slate-700" title="Rata-rata Tugas (T)">T</th>
                   <th className="py-2.5 px-3 text-center w-28 border-r border-slate-200 dark:border-slate-700 bg-blue-50/50 dark:bg-blue-950/30">Nilai Akhir</th>
                   <th className="py-2.5 px-3 text-center w-20">Predikat</th>
                 </tr>
@@ -1505,7 +1514,7 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
                     <td className="py-2 px-3 text-center font-mono text-slate-400 dark:text-slate-500 tabular-nums border-r border-slate-200 dark:border-slate-700">
                       {idx + 1}
                     </td>
-                    <td className="py-2 px-3 font-semibold text-slate-900 dark:text-white border-r border-slate-200 dark:border-slate-700">
+                    <td className="py-2 px-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-200 dark:border-slate-700">
                       {d.student.name}
                     </td>
                     <td className="py-2 px-3 text-center font-mono text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 tabular-nums">
@@ -1552,7 +1561,7 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
                     <td className="py-2 px-3 text-center font-mono text-slate-400 dark:text-slate-500 tabular-nums border-r border-slate-200 dark:border-slate-700">
                       {idx + 1}
                     </td>
-                    <td className="py-2 px-3 font-semibold text-slate-900 dark:text-white border-r border-slate-200 dark:border-slate-700">
+                    <td className="py-2 px-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-200 dark:border-slate-700">
                       {d.student.name}
                     </td>
                     <td className="py-2 px-3 text-center font-mono text-slate-600 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700 tabular-nums">
@@ -1583,7 +1592,7 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
               <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider border-y border-slate-300 dark:border-slate-700">
                 <tr>
                   <th className="py-2.5 px-3 text-center w-12 border-r border-slate-200 dark:border-slate-700">No</th>
-                  <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-700">Nama Murid</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap border-r border-slate-200 dark:border-slate-700">Nama Murid</th>
                   <th className="py-2.5 px-2 text-center w-16 border-r border-slate-200 dark:border-slate-700">Disiplin</th>
                   <th className="py-2.5 px-2 text-center w-16 border-r border-slate-200 dark:border-slate-700">T.Jawab</th>
                   <th className="py-2.5 px-2 text-center w-16 border-r border-slate-200 dark:border-slate-700">Kerjasama</th>
@@ -1599,7 +1608,7 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
                     <td className="py-2 px-3 text-center font-mono text-slate-400 dark:text-slate-500 tabular-nums border-r border-slate-200 dark:border-slate-700">
                       {idx + 1}
                     </td>
-                    <td className="py-2 px-3 font-semibold text-slate-900 dark:text-white border-r border-slate-200 dark:border-slate-700">
+                    <td className="py-2 px-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-200 dark:border-slate-700">
                       {d.student.name}
                     </td>
                     <td className="py-2 px-2 text-center font-mono font-semibold border-r border-slate-200 dark:border-slate-700 tabular-nums text-slate-700 dark:text-slate-300">
@@ -1638,8 +1647,18 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
             <strong>Predikat:</strong> A (90–100) · B (80–89) · C (70–79) · D (&lt;70)
           </span>
           {activeTab === 'akhir' && (
+            <>
+              <span>
+                <strong>Keterangan Kolom:</strong> P = Praktek · F = Formatif
+              </span>
+              <span>
+                <strong>Rumus Nilai Akhir:</strong> (Rata² TP × 60%) + (STS × 10%) + (SAS × 20%) + (Kehadiran × 10%)
+              </span>
+            </>
+          )}
+          {activeTab === 'pengetahuan' && (
             <span>
-              <strong>Rumus Nilai Akhir:</strong> (Rata² TP × 60%) + (STS × 10%) + (SAS × 20%) + (Kehadiran × 10%)
+              <strong>Keterangan Kolom:</strong> F = Formatif · T = Tugas
             </span>
           )}
         </div>
@@ -1650,10 +1669,10 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
             <p className="text-slate-500 dark:text-slate-400">Mengetahui,</p>
             <p className="font-semibold text-slate-800 dark:text-slate-200">Kepala Sekolah</p>
             <div className="h-16" />
-            <p className="font-bold underline uppercase text-slate-900 dark:text-white">
-              {settings.principalName || 'Dr. H. Ahmad Dahlan, M.Pd'}
+            <p className="font-bold underline text-slate-900 dark:text-white">
+              {formatPersonName(settings.principalName, 'Nama Kepala Sekolah')}
             </p>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
               {settings.principalNip ? `NIP. ${settings.principalNip}` : 'NIP. .....................'}
             </p>
           </div>
@@ -1669,8 +1688,12 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
             </p>
             <p className="font-semibold text-slate-800 dark:text-slate-200">Guru Pengajar</p>
             <div className="h-16" />
-            <p className="font-bold underline uppercase text-slate-900 dark:text-white">{settings.teacherName || 'Guru Pengajar'}</p>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">NIP. {settings.teacherNip || '.....................'}</p>
+            <p className="font-bold underline text-slate-900 dark:text-white">
+              {formatPersonName(settings.teacherName, 'Guru Pengajar')}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+              NIP. {settings.teacherNip || '.....................'}
+            </p>
           </div>
         </div>
       </div>

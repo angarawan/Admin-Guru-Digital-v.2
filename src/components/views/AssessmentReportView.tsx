@@ -22,6 +22,7 @@ import {
   AppSettings,
 } from '../../types';
 import { SchoolKopHeader } from '../ui/SchoolKopHeader';
+import { formatPersonName } from '../../utils/formatPersonName';
 
 interface AssessmentReportViewProps {
   students: Student[];
@@ -841,7 +842,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                   </div>
                   <div>
                     <p className="font-bold underline text-slate-900 text-sm">
-                      {settings.principalName || 'Nama Kepala Sekolah'}
+                      {formatPersonName(settings.principalName, 'Nama Kepala Sekolah')}
                     </p>
                     <p className="text-slate-600 font-mono">
                       NIP. {settings.principalNip || '_________________________'}
@@ -861,7 +862,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                   </div>
                   <div>
                     <p className="font-bold underline text-slate-900 text-sm">
-                      {settings.teacherName || 'Nama Guru PJOK'}
+                      {formatPersonName(settings.teacherName, 'Nama Guru PJOK')}
                     </p>
                     <p className="text-slate-600 font-mono">
                       NIP. {settings.teacherNip || '_________________________'}

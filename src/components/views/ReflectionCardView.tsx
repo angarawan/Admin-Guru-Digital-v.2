@@ -22,6 +22,7 @@ import {
 } from '../../types';
 import { Modal } from '../ui/Modal';
 import { getMaterialsForSemester } from '../../constants/materials';
+import { useConfirm } from '../../context/ConfirmContext';
 
 interface ReflectionCardViewProps {
   reflections: ReflectionCard[];
@@ -44,6 +45,7 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
   onBatchDeleteReflections,
   onNavigateToDashboard,
 }) => {
+  const { confirmAction } = useConfirm();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedClassFilter, setSelectedClassFilter] = useState('all');
   const [emotionFilter, setEmotionFilter] = useState<string>('all');
@@ -162,7 +164,7 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
   };
 
   const handleDelete = async (card: ReflectionCard) => {
-    if (confirm(`Hapus kartu refleksi ${card.studentName} topik "${card.topic}"?`)) {
+    if (await confirmAction(`Hapus kartu refleksi ${card.studentName} topik "${card.topic}"?`)) {
       await onDeleteReflection(card.id);
       setSelectedIds((prev) => prev.filter((id) => id !== card.id));
     }
@@ -197,7 +199,7 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
     const count = selectedIds.length;
-    if (confirm(`Apakah Anda yakin ingin menghapus ${count} kartu refleksi yang dicentang?`)) {
+    if (await confirmAction(`Apakah Anda yakin ingin menghapus ${count} kartu refleksi yang dicentang?`)) {
       if (onBatchDeleteReflections) {
         await onBatchDeleteReflections(selectedIds);
       } else {

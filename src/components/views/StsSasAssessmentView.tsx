@@ -28,6 +28,7 @@ import {
   ImportedGradeItem,
   MissingStudentBehavior,
 } from '../ui/ExternalSpreadsheetImportModal';
+import { useConfirm } from '../../context/ConfirmContext';
 
 interface StsSasAssessmentViewProps {
   students: Student[];
@@ -94,6 +95,7 @@ export const StsSasAssessmentView: React.FC<StsSasAssessmentViewProps> = ({
   onBatchDeleteAssessments,
   onNavigateToDashboard,
 }) => {
+  const { confirmAction } = useConfirm();
   const todayStr = new Date().toISOString().split('T')[0];
 
   const [selectedClassId, setSelectedClassId] = useState<string>(classes[0]?.id || '');
@@ -305,7 +307,7 @@ export const StsSasAssessmentView: React.FC<StsSasAssessmentViewProps> = ({
   const handleDeleteSelected = async () => {
     if (selectedStudentIds.length === 0) return;
     const count = selectedStudentIds.length;
-    if (!confirm(`Hapus/kosongkan nilai STS & SAS untuk ${count} murid yang dicentang?`)) {
+    if (!(await confirmAction(`Hapus/kosongkan nilai STS & SAS untuk ${count} murid yang dicentang?`))) {
       return;
     }
 

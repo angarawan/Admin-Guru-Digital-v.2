@@ -17,6 +17,7 @@ import {
 import { Student, ClassItem, AppSettings } from '../../types';
 import { Modal } from '../ui/Modal';
 import { normalizeClassKey, findMatchingClass } from '../../services/storage';
+import { useConfirm } from '../../context/ConfirmContext';
 
 interface StudentsViewProps {
   students: Student[];
@@ -39,6 +40,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   onBatchDeleteStudents,
   onNavigateToClasses,
 }) => {
+  const { confirmAction } = useConfirm();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedClass, setSelectedClass] = useState<string>('all');
 
@@ -139,7 +141,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   };
 
   const handleDelete = async (student: Student) => {
-    if (confirm(`Apakah Anda yakin ingin menghapus murid "${student.name}" (NIS: ${student.nis})?`)) {
+    if (await confirmAction(`Apakah Anda yakin ingin menghapus murid "${student.name}" (NIS: ${student.nis})?`)) {
       await onDeleteStudent(student.id);
       setSelectedIds((prev) => prev.filter((id) => id !== student.id));
     }
@@ -165,7 +167,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
     const count = selectedIds.length;
-    if (confirm(`Apakah Anda yakin ingin menghapus ${count} data murid yang dicentang?`)) {
+    if (await confirmAction(`Apakah Anda yakin ingin menghapus ${count} data murid yang dicentang?`)) {
       if (onBatchDeleteStudents) {
         await onBatchDeleteStudents(selectedIds);
       } else {

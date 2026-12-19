@@ -3,8 +3,6 @@ import {
   FileText,
   Download,
   Printer,
-  Filter,
-  Calendar,
   BookOpen,
 } from 'lucide-react';
 import {
@@ -13,6 +11,7 @@ import {
   AppSettings,
 } from '../../types';
 import { SchoolKopHeader } from '../ui/SchoolKopHeader';
+import { formatPersonName } from '../../utils/formatPersonName';
 
 interface JournalRecapViewProps {
   journals: TeachingJournal[];
@@ -64,6 +63,32 @@ export const JournalRecapView: React.FC<JournalRecapViewProps> = ({
   }, [journals, selectedClassId, academicYear, semester, selectedMonth]);
 
   const activeClass = classes.find((c) => c.id === selectedClassId);
+
+  const MONTH_NAMES: Record<string, string> = {
+    '1': 'Januari',
+    '2': 'Februari',
+    '3': 'Maret',
+    '4': 'April',
+    '5': 'Mei',
+    '6': 'Juni',
+    '7': 'Juli',
+    '8': 'Agustus',
+    '9': 'September',
+    '10': 'Oktober',
+    '11': 'November',
+    '12': 'Desember',
+  };
+
+  const periodeLabel =
+    selectedMonth === 'all'
+      ? `Awal s.d Sekarang (${filteredJournals.length} Pertemuan)`
+      : `Bulan ${MONTH_NAMES[selectedMonth] || selectedMonth} (${filteredJournals.length} Pertemuan)`;
+
+  const formattedToday = new Date().toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 
   // CSV Export
   const handleExportCsv = () => {
@@ -118,6 +143,14 @@ export const JournalRecapView: React.FC<JournalRecapViewProps> = ({
 
   return (
     <div className="space-y-5">
+      <style>{`
+        @media print {
+          @page {
+            size: A4 landscape;
+            margin: 3cm 2.5cm 3cm 2.5cm;
+          }
+        }
+      `}</style>
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4 no-print">
         <div>
@@ -223,40 +256,46 @@ export const JournalRecapView: React.FC<JournalRecapViewProps> = ({
       {/* Printable Area Wrapper */}
       <div className="printable-area bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-2xs p-6 space-y-4">
         {/* Printable Official Header (Kop Sekolah) */}
-        <SchoolKopHeader
-          title="BUKU JURNAL AGENDA GURU MENGAJAR"
-          subtitle={
-            <>
-              <span>
-                Guru Pengajar: <strong className="text-slate-900 dark:text-white">{settings.teacherName}</strong>
-              </span>
-              <span>·</span>
-              <span>
-                Mata Pelajaran: <strong className="text-slate-900 dark:text-white">{settings.subject}</strong>
-              </span>
-              <span>·</span>
-              <span>
-                Kelas: <strong className="text-slate-900 dark:text-white">{activeClass ? activeClass.name : 'Semua Kelas'}</strong>
-              </span>
-              <span>·</span>
-              <span>
-                Tahun Ajaran: <strong className="text-slate-900 dark:text-white">{academicYear}</strong> ({semester})
-              </span>
-            </>
-          }
-        />
+        <SchoolKopHeader title="BUKU JURNAL AGENDA GURU MENGAJAR" />
 
-        {/* Counter Summary Strip */}
-        <div className="flex items-center justify-between p-3 bg-blue-50/60 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 rounded-lg text-xs">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <span className="font-bold text-blue-950 dark:text-blue-200">
-              Total Pertemuan Terlaksana: <span className="font-mono">{filteredJournals.length} Sesi Pertemuan</span>
-            </span>
-          </div>
-          <span className="text-slate-500 dark:text-slate-400 italic">
-            Kurikulum Merdeka / Pembelajaran Berdiferensiasi
-          </span>
+        {/* Aligned Metadata Block */}
+        <div className="pb-2.5 border-b border-slate-200 dark:border-slate-700">
+          <table className="text-xs text-slate-800 dark:text-slate-200">
+            <tbody>
+              <tr>
+                <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Nama Sekolah</td>
+                <td className="py-0.5 pr-2 font-semibold">:</td>
+                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{settings.schoolName || '-'}</td>
+              </tr>
+              <tr>
+                <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Mata Pelajaran</td>
+                <td className="py-0.5 pr-2 font-semibold">:</td>
+                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{settings.subject || '-'}</td>
+              </tr>
+              <tr>
+                <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Kelas</td>
+                <td className="py-0.5 pr-2 font-semibold">:</td>
+                <td className="py-0.5 font-bold text-slate-900 dark:text-white">
+                  {activeClass ? activeClass.name : classes.length > 0 ? 'Semua Kelas' : '-'}
+                </td>
+              </tr>
+              <tr>
+                <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Semester</td>
+                <td className="py-0.5 pr-2 font-semibold">:</td>
+                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{semester}</td>
+              </tr>
+              <tr>
+                <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Periode</td>
+                <td className="py-0.5 pr-2 font-semibold">:</td>
+                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{periodeLabel}</td>
+              </tr>
+              <tr>
+                <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Tahun Ajaran</td>
+                <td className="py-0.5 pr-2 font-semibold">:</td>
+                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{academicYear}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
 
         {/* Journal Recap Table */}
@@ -322,26 +361,43 @@ export const JournalRecapView: React.FC<JournalRecapViewProps> = ({
           </table>
         </div>
 
+        {/* Counter Summary Strip (Paling Bawah di Atas TTD) */}
+        <div className="flex items-center justify-between p-3 bg-blue-50/60 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 rounded-lg text-xs">
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <span className="font-bold text-blue-950 dark:text-blue-200">
+              Total Pertemuan Terlaksana: <span className="font-mono">{filteredJournals.length} Sesi Pertemuan</span>
+            </span>
+          </div>
+          <span className="text-slate-500 dark:text-slate-400 italic">
+            Kurikulum Merdeka / Pembelajaran Berdiferensiasi
+          </span>
+        </div>
+
         {/* Printable Teacher Signature Area */}
-        <div className="pt-8 border-t border-slate-200 dark:border-slate-800 flex justify-between text-xs text-slate-800 dark:text-slate-200">
-          <div>
+        <div className="pt-8 border-t border-slate-200 dark:border-slate-800 flex justify-between gap-6 text-xs text-slate-800 dark:text-slate-200">
+          <div className="text-left min-w-[200px]">
             <p className="text-slate-500 dark:text-slate-400">Mengetahui,</p>
             <p className="font-semibold text-slate-800 dark:text-slate-200">Kepala Sekolah</p>
             <div className="h-16" />
-            <p className="font-bold underline uppercase text-slate-900 dark:text-white">
-              {settings.principalName || 'Dr. H. Ahmad Dahlan, M.Pd'}
+            <p className="font-bold underline text-slate-900 dark:text-white">
+              {formatPersonName(settings.principalName, 'Nama Kepala Sekolah')}
             </p>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
               {settings.principalNip ? `NIP. ${settings.principalNip}` : 'NIP. .....................'}
             </p>
           </div>
 
-          <div className="text-right">
-            <p className="text-slate-500 dark:text-slate-400">Tejakula, {new Date().toISOString().split('T')[0]}</p>
+          <div className="text-left min-w-[220px]">
+            <p className="text-slate-500 dark:text-slate-400">Tejakula, {formattedToday}</p>
             <p className="font-semibold text-slate-800 dark:text-slate-200">Guru Pengajar</p>
             <div className="h-16" />
-            <p className="font-bold underline uppercase text-slate-900 dark:text-white">{settings.teacherName || 'Guru Pengajar'}</p>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">NIP. {settings.teacherNip || '.....................'}</p>
+            <p className="font-bold underline text-slate-900 dark:text-white">
+              {formatPersonName(settings.teacherName, 'Guru Pengajar')}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+              NIP. {settings.teacherNip || '.....................'}
+            </p>
           </div>
         </div>
       </div>

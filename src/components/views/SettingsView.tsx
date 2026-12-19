@@ -50,6 +50,7 @@ import { buildCrossDeviceSyncLink } from '../../services/storage';
 import { Modal } from '../ui/Modal';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { PWAInstallButton } from '../ui/PWAInstallModal';
 
 interface SettingsViewProps {
@@ -79,6 +80,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const { isDarkMode, toggleDarkMode, setDarkMode } = useTheme();
   const { user, isSigningIn, signInWithGoogle, signOutUser } = useAuth();
+  const { confirmAction } = useConfirm();
   const [cloudActionStatus, setCloudActionStatus] = useState<{ message: string; isError: boolean } | null>(null);
   const [isCloudBusy, setIsCloudBusy] = useState(false);
 
@@ -262,7 +264,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleDeleteClass = async (cls: ClassItem) => {
-    if (confirm(`Hapus kelas ${cls.name}? Pastikan tidak ada murid aktif yang tertinggal.`)) {
+    if (await confirmAction(`Hapus kelas ${cls.name}? Pastikan tidak ada murid aktif yang tertinggal.`)) {
       await onDeleteClass(cls.id);
     }
   };
@@ -385,7 +387,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       return;
     }
 
-    if (!confirm('Apakah Anda ingin menginisialisasi seluruh sheet (13 sheet) otomatis di Google Spreadsheet Anda?')) {
+    if (!(await confirmAction({
+      title: 'Inisialisasi Sheet Otomatis',
+      message: 'Apakah Anda ingin menginisialisasi seluruh sheet (13 sheet) otomatis di Google Spreadsheet Anda?',
+      confirmLabel: 'Ya, Inisialisasi',
+      variant: 'primary',
+    }))) {
       return;
     }
 
