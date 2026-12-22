@@ -53,54 +53,56 @@ export const OfficialSignatureBlock: React.FC<OfficialSignatureBlockProps> = ({
       className={`pt-6 border-t ${borderCol} text-xs ${textMain} break-inside-avoid ${className}`}
     >
       {/* Synchronized 2-column grid so every row (including Nama & NIP) stays horizontally aligned */}
-      <div className="grid grid-cols-2 gap-x-6 sm:gap-x-12 items-start leading-snug">
-        {/* Row 1: Right has Tejakula above Mengetahui */}
-        <div />
-        <div className={`${textSub}`}>Tejakula, {formattedDate}</div>
+      <div className="overflow-x-auto print:overflow-visible">
+        <div className="grid grid-cols-2 gap-x-6 sm:gap-x-12 items-start leading-snug min-w-[460px] sm:min-w-0 print:min-w-0">
+          {/* Row 1: Right has Tejakula above Mengetahui */}
+          <div />
+          <div className={`${textSub}`}>Tejakula, {formattedDate}</div>
 
-        {/* Row 2: Left has Mengetahui */}
-        <div className={`pl-14 print:pl-12 ${textSub}`}>Mengetahui,</div>
-        <div />
+          {/* Row 2: Left has Mengetahui */}
+          <div className={`pl-14 print:pl-12 ${textSub}`}>Mengetahui,</div>
+          <div />
 
-        {/* Row 3: Ditandatangani secara elektronik oleh : (underlined) <-> Guru Mata Pelajaran, */}
-        <div className={`pl-14 print:pl-12 ${textSub}`}>
-          <span className="underline underline-offset-2">
-            Ditandatangani secara elektronik oleh :
-          </span>
-        </div>
-        <div className={`${textSub}`}>{rightRoleLabel}</div>
+          {/* Row 3: Ditandatangani secara elektronik oleh : (underlined) <-> Guru Mata Pelajaran, */}
+          <div className={`pl-14 print:pl-12 ${textSub}`}>
+            <span className="underline underline-offset-2">
+              Ditandatangani secara elektronik oleh :
+            </span>
+          </div>
+          <div className={`${textSub}`}>{rightRoleLabel}</div>
 
-        {/* Row 4: Kepala SMA Negeri 1 Tejakula, (with Logo Provinsi top-aligned) <-> Pendidikan Jasmani, Olahraga dan Kesehatan */}
-        <div className={`relative pl-14 print:pl-12 font-medium ${textMain}`}>
-          <img
-            src="/assets/logo_provinsi.png"
-            alt="Logo Provinsi Bali"
-            className="pointer-events-none select-none absolute left-4 print:left-3.5 top-0.5 w-12 h-12 print:w-11 print:h-11 object-contain z-0"
-          />
-          <span className="relative z-10">Kepala {schoolDisplay},</span>
-        </div>
-        <div className={`font-medium ${textMain}`}>
-          {showSubjectLine ? subjectDisplay : '\u00A0'}
-        </div>
+          {/* Row 4: Kepala SMA Negeri 1 Tejakula, (with Logo Provinsi top-aligned) <-> Pendidikan Jasmani, Olahraga dan Kesehatan */}
+          <div className={`relative pl-14 print:pl-12 font-medium ${textMain}`}>
+            <img
+              src="/assets/logo_provinsi.png"
+              alt="Logo Provinsi Bali"
+              className="pointer-events-none select-none absolute left-4 print:left-3.5 top-0.5 w-12 h-12 print:w-11 print:h-11 object-contain z-0"
+            />
+            <span className="relative z-10">Kepala {schoolDisplay},</span>
+          </div>
+          <div className={`font-medium ${textMain}`}>
+            {showSubjectLine ? subjectDisplay : '\u00A0'}
+          </div>
 
-        {/* Row 5: Compact middle spacer so names are not too far below titles; TTD overlaps text above & below */}
-        <div className="h-7 print:h-6" />
-        <div className="relative h-7 print:h-6">
-          <img
-            src="/assets/ttd_guru.png"
-            alt="Tanda Tangan Guru"
-            className="pointer-events-none select-none absolute left-4 -top-6 print:-top-5 h-16 print:h-14 w-auto object-contain z-10"
-          />
-        </div>
+          {/* Row 5: Compact middle spacer so names are not too far below titles; TTD overlaps text above & below */}
+          <div className="h-7 print:h-6" />
+          <div className="relative h-7 print:h-6">
+            <img
+              src="/assets/ttd_guru.png"
+              alt="Tanda Tangan Guru"
+              className="pointer-events-none select-none absolute left-4 -top-6 print:-top-5 h-16 print:h-14 w-auto object-contain z-10"
+            />
+          </div>
 
-        {/* Row 6: Principal Name & NIP strictly aligned horizontally with Teacher Name & NIPPPK */}
-        <div className="relative z-10 pl-14 print:pl-12">
-          <p className={`font-bold ${textMain}`}>{principalDisplay}</p>
-          <p className={`text-[11px] font-mono ${textSub}`}>{principalNipDisplay}</p>
-        </div>
-        <div className="relative z-0">
-          <p className={`font-bold ${textMain}`}>{teacherDisplay}</p>
-          <p className={`text-[11px] font-mono ${textSub}`}>{teacherNipDisplay}</p>
+          {/* Row 6: Principal Name & NIP strictly aligned horizontally with Teacher Name & NIPPPK */}
+          <div className="relative z-10 pl-14 print:pl-12">
+            <p className={`font-bold ${textMain}`}>{principalDisplay}</p>
+            <p className={`text-[11px] font-mono ${textSub}`}>{principalNipDisplay}</p>
+          </div>
+          <div className="relative z-0">
+            <p className={`font-bold ${textMain}`}>{teacherDisplay}</p>
+            <p className={`text-[11px] font-mono ${textSub}`}>{teacherNipDisplay}</p>
+          </div>
         </div>
       </div>
     </div>

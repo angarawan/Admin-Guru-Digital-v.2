@@ -480,7 +480,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex print:block print:bg-white print:text-slate-900 transition-colors duration-200">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex print:block print:bg-white print:text-slate-900 transition-colors duration-200">
       {/* Sidebar Navigation */}
       <Sidebar
         currentMenu={currentMenu}
@@ -510,7 +510,7 @@ export default function App() {
         />
 
         {/* Viewport Content */}
-        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-24 print:p-0 print:pb-0 max-w-7xl w-full mx-auto">
+        <main className="flex-1 min-w-0 overflow-x-clip p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-24 print:p-0 print:pb-0 print:overflow-visible max-w-7xl w-full mx-auto">
           {authError && (
             <div className="mb-4 no-print flex items-start justify-between gap-3 p-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 text-xs">
               <div className="flex items-start gap-2.5 flex-1">

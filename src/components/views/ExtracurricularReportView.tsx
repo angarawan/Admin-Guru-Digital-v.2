@@ -802,6 +802,7 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
                   Jumlah Peserta Ekstrakurikuler {state.namaEkskul} ({state.members.length} orang)
                 </p>
 
+                <div className="overflow-x-auto print:overflow-visible">
                 <table className="w-full border-collapse border border-slate-900 text-[10.5pt] print:text-[9.5pt] text-slate-900 bg-white/80">
                   <thead>
                     <tr className="bg-sky-200/80">
@@ -894,6 +895,7 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             </section>
           ))}

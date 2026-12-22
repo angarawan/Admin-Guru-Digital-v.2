@@ -573,40 +573,42 @@ export const JadwalMengajarSection: React.FC<{
         Mata Pelajaran: {subjectDisplay}
       </p>
 
-      <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
-        <thead>
-          <tr className="bg-slate-100">
-            <th className="border border-slate-900 px-2 py-1.5 text-center w-24">
-              Jam Pelajaran
-            </th>
-            <th className="border border-slate-900 px-2 py-1.5 text-center w-28">
-              Waktu
-            </th>
-            {DAYS_LIST.map((d) => (
-              <th key={d} className="border border-slate-900 px-2 py-1.5 text-center">
-                {d}
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
+          <thead>
+            <tr className="bg-slate-100">
+              <th className="border border-slate-900 px-2 py-1.5 text-center w-24">
+                Jam Pelajaran
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {sortedPeriods.map((p) => (
-            <tr key={p.period}>
-              <td className="border border-slate-900 px-2 py-1.5 text-center">
-                {p.period}
-              </td>
-              <td className="border border-slate-900 px-2 py-1.5 text-center whitespace-nowrap">
-                {p.startTime && p.endTime ? `${p.startTime} – ${p.endTime}` : '-'}
-              </td>
+              <th className="border border-slate-900 px-2 py-1.5 text-center w-28">
+                Waktu
+              </th>
               {DAYS_LIST.map((d) => (
-                <td key={d} className="border border-slate-900 px-2 py-1.5 text-center">
-                  {getClassesForCell(d, p.period)}
-                </td>
+                <th key={d} className="border border-slate-900 px-2 py-1.5 text-center">
+                  {d}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {sortedPeriods.map((p) => (
+              <tr key={p.period}>
+                <td className="border border-slate-900 px-2 py-1.5 text-center">
+                  {p.period}
+                </td>
+                <td className="border border-slate-900 px-2 py-1.5 text-center whitespace-nowrap">
+                  {p.startTime && p.endTime ? `${p.startTime} – ${p.endTime}` : '-'}
+                </td>
+                {DAYS_LIST.map((d) => (
+                  <td key={d} className="border border-slate-900 px-2 py-1.5 text-center">
+                    {getClassesForCell(d, p.period)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <OfficialSignatureBlock
         settings={{ ...settings, academicYear }}
@@ -712,7 +714,8 @@ export const MingguEfektifSection: React.FC<{
         ]}
       />
 
-      <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900 mb-4">
+      <div className="overflow-x-auto print:overflow-visible mb-4">
+      <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
         <thead>
           <tr className="bg-slate-100">
             <th className="border border-slate-900 px-2 py-1.5 text-center w-10">No</th>
@@ -792,6 +795,7 @@ export const MingguEfektifSection: React.FC<{
           </tr>
         </tbody>
       </table>
+      </div>
 
       <div className="text-[12pt] text-slate-900 leading-snug">
         <p className="font-bold mb-1">Jumlah Minggu Yang Efektif</p>
@@ -1032,6 +1036,7 @@ export const ProtaSection: React.FC<{
 
       <CpSummaryBlock items={cpSummaries} />
 
+      <div className="overflow-x-auto print:overflow-visible">
       <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
         <thead>
           <tr className="bg-slate-100">
@@ -1051,6 +1056,7 @@ export const ProtaSection: React.FC<{
           {renderGroup('SEMESTER GENAP', genap)}
         </tbody>
       </table>
+      </div>
 
       <OfficialSignatureBlock
         settings={{ ...settings, academicYear }}
@@ -1577,6 +1583,7 @@ export const ModulAjarSectionView: React.FC<{
         ]}
       />
 
+      <div className="overflow-x-auto print:overflow-visible">
       <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
         <thead>
           <tr className="bg-slate-100">
@@ -1609,6 +1616,7 @@ export const ModulAjarSectionView: React.FC<{
           ))}
         </tbody>
       </table>
+      </div>
 
       <OfficialSignatureBlock
         settings={{ ...settings, academicYear }}
@@ -1764,6 +1772,7 @@ export const LkmSectionView: React.FC<{
               Keterangan Skor: 3 = Baik/Sesuai, 2 = Cukup/Kurang Konsisten, 1 = Perlu Perbaikan
             </span>
           </p>
+          <div className="overflow-x-auto print:overflow-visible">
           <table className="w-full border-collapse border border-slate-900 text-[12pt]">
             <thead>
               <tr className="bg-slate-800 text-white print:bg-slate-200 print:text-slate-900">
@@ -1800,6 +1809,7 @@ export const LkmSectionView: React.FC<{
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
 
@@ -1893,6 +1903,7 @@ export const KktpSectionView: React.FC<{
 
       <CpSummaryBlock items={cpSummaries} />
 
+      <div className="overflow-x-auto print:overflow-visible">
       <table className="w-full border-collapse border border-slate-900 text-[10.5pt] print:text-[9.5pt] text-slate-900">
         <thead>
           <tr className="bg-slate-100">
@@ -1994,6 +2005,7 @@ export const KktpSectionView: React.FC<{
           ))}
         </tbody>
       </table>
+      </div>
 
       <OfficialSignatureBlock
         settings={{ ...settings, academicYear }}

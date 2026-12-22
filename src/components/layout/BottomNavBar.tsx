@@ -255,24 +255,24 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
 
       {/* Submenu Popover Sheet */}
       {activePopupGroup && (
-        <div className="max-w-3xl mx-auto px-3 pb-2">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl shadow-slate-900/15 overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-white">
-                <activePopupGroup.icon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                <span>Menu {activePopupGroup.label}</span>
+        <div className="w-full max-w-3xl mx-auto px-2 sm:px-3 pb-2 overflow-x-clip">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl shadow-slate-900/15 overflow-hidden max-h-[70vh] flex flex-col">
+            <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 shrink-0">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-white min-w-0">
+                <activePopupGroup.icon className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="truncate">Menu {activePopupGroup.label}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setOpenGroupId(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700 cursor-pointer"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700 cursor-pointer shrink-0"
                 aria-label="Tutup menu"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div
-              className={`p-2 grid gap-1.5 ${
+              className={`p-2 grid gap-1.5 overflow-y-auto ${
                 activePopupGroup.items.length > 5
                   ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'
                   : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5'
@@ -286,7 +286,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => handleSelectSubItem(item.id)}
-                    className={`flex flex-col items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-center transition-all cursor-pointer border ${
+                    className={`min-w-0 flex flex-col items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl text-center transition-all cursor-pointer border ${
                       isSelected
                         ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
                         : 'bg-slate-50/70 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700/80 hover:bg-blue-50 dark:hover:bg-slate-800'
@@ -297,7 +297,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                         isSelected ? 'text-white' : item.iconColor
                       }`}
                     />
-                    <span className="text-[11px] font-semibold leading-tight">
+                    <span className="w-full break-words text-[10.5px] sm:text-[11px] font-semibold leading-tight">
                       {item.label}
                     </span>
                   </button>
@@ -311,9 +311,9 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
       {/* Main Bottom Navigation Bar */}
       <nav
         aria-label="Navigasi Bawah"
-        className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_16px_-4px_rgba(15,23,42,0.08)]"
+        className="w-full overflow-x-clip bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_16px_-4px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="max-w-3xl mx-auto px-2 sm:px-4 h-16 grid grid-cols-5 items-center gap-1">
+        <div className="w-full max-w-3xl mx-auto px-1 sm:px-4 h-16 grid grid-cols-5 items-center gap-0.5 sm:gap-1">
           {/* 1. Dashboard */}
           <button
             type="button"
@@ -321,7 +321,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
               onSelectMenu('dashboard');
               setOpenGroupId(null);
             }}
-            className={`relative flex flex-col items-center justify-center h-full px-1 rounded-xl transition-colors cursor-pointer ${
+            className={`relative min-w-0 overflow-hidden flex flex-col items-center justify-center h-full px-0.5 sm:px-1 rounded-xl transition-colors cursor-pointer ${
               activeTab === 'dashboard' && !openGroupId
                 ? 'text-blue-600 dark:text-blue-400'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -330,7 +330,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
             {activeTab === 'dashboard' && !openGroupId && (
               <span className="w-8 h-1 rounded-b-full bg-blue-600 dark:bg-blue-400 absolute top-0" />
             )}
-            <LayoutDashboard className="w-5 h-5 mb-0.5" />
+            <LayoutDashboard className="w-5 h-5 mb-0.5 shrink-0" />
             <span className="text-[10px] sm:text-[11px] font-semibold leading-tight truncate max-w-full">
               Dashboard
             </span>
@@ -346,7 +346,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                 type="button"
                 onClick={() => handleToggleGroup(group.id)}
                 aria-expanded={openGroupId === group.id}
-                className={`relative flex flex-col items-center justify-center h-full px-1 rounded-xl transition-colors cursor-pointer ${
+                className={`relative min-w-0 overflow-hidden flex flex-col items-center justify-center h-full px-0.5 sm:px-1 rounded-xl transition-colors cursor-pointer ${
                   isActive
                     ? 'text-blue-600 dark:text-blue-400'
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -355,7 +355,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                 {isActive && (
                   <span className="w-8 h-1 rounded-b-full bg-blue-600 dark:bg-blue-400 absolute top-0" />
                 )}
-                <Icon className="w-5 h-5 mb-0.5" />
+                <Icon className="w-5 h-5 mb-0.5 shrink-0" />
                 <span className="text-[10px] sm:text-[11px] font-semibold leading-tight truncate max-w-full">
                   {group.label}
                 </span>
