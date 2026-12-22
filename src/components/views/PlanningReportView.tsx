@@ -67,6 +67,7 @@ function loadPlanningState(): PlanningReportState {
       ...defaults,
       ...parsed,
       tocPages: { ...defaults.tocPages, ...(parsed.tocPages || {}) },
+      jadwalRows: Array.isArray(parsed.jadwalRows) ? parsed.jadwalRows : defaults.jadwalRows,
     };
   } catch {
     return defaults;
@@ -158,18 +159,25 @@ export const PlanningReportView: React.FC<PlanningReportViewProps> = ({
     <div className="space-y-6 pb-12">
       <style>{`
         @media print {
+          ${
+            activeTab === 'promes' || activeTab === 'cp_atp'
+              ? `@page { size: A4 landscape; margin: 1cm 1cm; }`
+              : ''
+          }
           @page landscape_page {
             size: A4 landscape;
-            margin: 1.1cm 1.1cm;
+            margin: 1cm 1cm;
           }
           @page portrait_page {
             size: A4 portrait;
             margin: 1.2cm 1.4cm;
           }
           .report-landscape-section {
-            page: landscape_page;
+            page: landscape_page !important;
             page-break-before: always;
             break-before: page;
+            width: 100% !important;
+            max-width: none !important;
           }
           .report-portrait-section {
             page: portrait_page;
@@ -349,6 +357,8 @@ export const PlanningReportView: React.FC<PlanningReportViewProps> = ({
             classes={classes}
             periods={periods}
             schedules={schedules}
+            rows={state.jadwalRows}
+            onChangeRows={(next) => updateState({ jadwalRows: next })}
             semester={semester}
             academicYear={academicYear}
             reportDate={reportDate}

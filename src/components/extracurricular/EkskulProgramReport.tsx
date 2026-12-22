@@ -1275,13 +1275,13 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
             </div>
 
             {/* 3-Column Pembina Ekstrakurikuler Signatures matching PDF page 9 */}
-            <div className="pt-8 break-inside-avoid">
-              <div className="text-right mb-2 pr-4">
+            <div className="official-signature-block pt-6 text-[12pt] break-inside-avoid break-before-avoid print:break-before-avoid">
+              <div className="text-right mb-2 pr-4 text-[12pt]">
                 Tejakula, {formatIndoDate(reportDate)}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-4 items-start text-left">
+              <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-4 items-start text-left text-[12pt]">
                 {pembina.map((p, idx) => (
-                  <div key={idx} className="space-y-1">
+                  <div key={idx} className="space-y-1 text-[12pt]">
                     <div>Pembina Ekstrakurikuler</div>
                     <div className="relative h-14">
                       {p.signatureUrl && (
@@ -1292,7 +1292,7 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
                         />
                       )}
                     </div>
-                    <div className="relative z-10">
+                    <div className="relative z-10 text-[12pt]">
                       <span className="hidden print:inline font-bold">{p.name}</span>
                       <input
                         type="text"
@@ -1307,9 +1307,9 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
                           onPembinaChange(next);
                         }}
                         placeholder={`Nama Pembina ${idx + 1}`}
-                        className="print:hidden w-full font-bold border border-slate-200 rounded px-1.5 py-0.5 text-[11pt]"
+                        className="print:hidden w-full font-bold border border-slate-200 rounded px-1.5 py-0.5 text-[12pt]"
                       />
-                      <div className="text-[11pt]">
+                      <div className="text-[12pt]">
                         <span className="hidden print:inline">
                           {formatNipLine(p.nip, idx === 2 ? 'NIPPPK' : 'NIP', '-')}
                         </span>
@@ -1326,7 +1326,7 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
                             onPembinaChange(next);
                           }}
                           placeholder="NIP / NIPPPK"
-                          className="print:hidden w-full border border-slate-200 rounded px-1.5 py-0.5 text-[10pt] mt-0.5"
+                          className="print:hidden w-full border border-slate-200 rounded px-1.5 py-0.5 text-[11pt] mt-0.5"
                         />
                       </div>
                     </div>
@@ -1335,8 +1335,8 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
               </div>
 
               {/* Centered Mengetahui Kepala Sekolah */}
-              <div className="mt-10 flex justify-center">
-                <div className="relative pl-14 leading-snug">
+              <div className="mt-8 flex justify-center text-[12pt]">
+                <div className="relative pl-14 leading-snug text-[12pt]">
                   <div className="text-center">Mengetahui</div>
                   <div className="underline underline-offset-2 text-center">
                     Ditandatangani secara elektronik oleh :
@@ -1349,9 +1349,11 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
                     />
                     <span className="relative z-10">Kepala Sekolah</span>
                   </div>
-                  <div className="h-7" />
-                  <div className="relative z-10 font-bold text-center">{principalDisplay}</div>
-                  <div className="text-[11pt] text-center">{principalNipDisplay}</div>
+                  <div className="h-8" />
+                  <div className="relative z-10 font-bold text-center text-[12pt]">
+                    {principalDisplay}
+                  </div>
+                  <div className="text-[12pt] text-center">{principalNipDisplay}</div>
                 </div>
               </div>
             </div>

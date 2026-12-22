@@ -94,6 +94,28 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
     gpsCoordinates: undefined,
   });
 
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const studentsInSelectedClass = React.useMemo(() => {
+    if (!formData.classId) return [];
+    return students
+      .filter((s) => s.classId === formData.classId)
+      .sort((a, b) => a.name.localeCompare(b.name, 'id'));
+  }, [students, formData.classId]);
+
+  const handleClassSelect = (classId: string) => {
+    const classStudents = students
+      .filter((s) => s.classId === classId)
+      .sort((a, b) => a.name.localeCompare(b.name, 'id'));
+    const first = classStudents[0];
+    setFormData((prev) => ({
+      ...prev,
+      classId,
+      studentId: first?.id || '',
+      studentName: first?.name || '',
+    }));
+  };
+
   const handleStudentSelect = (studentId: string) => {
     const st = students.find((s) => s.id === studentId);
     if (st) {
@@ -103,6 +125,8 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
         studentName: st.name,
         classId: st.classId,
       }));
+    } else {
+      setFormData((prev) => ({ ...prev, studentId: '', studentName: '' }));
     }
   };
 
@@ -236,14 +260,18 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
 
   const openAddModal = () => {
     setEditingJournal(null);
-    const firstStudent = students[0];
+    const defaultClassId = classes[0]?.id || students[0]?.classId || '';
+    const firstStudent = students
+      .filter((s) => s.classId === defaultClassId)
+      .sort((a, b) => a.name.localeCompare(b.name, 'id'))[0];
     setGpsErrorMsg(null);
+    setFormError(null);
     setFormData({
       journalNumber: `JPM/${new Date().getFullYear()}/${String(journals.length + 1).padStart(3, '0')}`,
       date: todayStr,
       studentId: firstStudent?.id || '',
       studentName: firstStudent?.name || '',
-      classId: firstStudent?.classId || '',
+      classId: defaultClassId,
       problemType: 'Kendala Belajar',
       problemDescription: '',
       identificationResult: '',
@@ -264,7 +292,12 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
   const openEditModal = (journal: MentoringJournal) => {
     setEditingJournal(journal);
     setGpsErrorMsg(null);
-    setFormData({ ...journal });
+    setFormError(null);
+    const matchedStudent = students.find((s) => s.id === journal.studentId);
+    setFormData({
+      ...journal,
+      classId: journal.classId || matchedStudent?.classId || '',
+    });
     setIsModalOpen(true);
   };
 
@@ -280,10 +313,11 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.studentId || !formData.problemDescription) {
-      alert('Mohon pilih murid dan lengkapi uraian permasalahan.');
+    if (!formData.classId || !formData.studentId || !formData.problemDescription) {
+      setFormError('Mohon pilih kelas, nama murid, dan lengkapi uraian permasalahan.');
       return;
     }
+    setFormError(null);
 
     const item: MentoringJournal = {
       id: editingJournal ? editingJournal.id : `mnt-${Date.now()}`,
@@ -690,37 +724,58 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
             </div>
           </div>
 
+          {formError && (
+            <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium">
+              {formError}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Pilih Kelas *
+              </label>
+              <select
+                required
+                value={formData.classId || ''}
+                onChange={(e) => handleClassSelect(e.target.value)}
+                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+              >
+                <option value="">-- Pilih Kelas --</option>
+                {classes.map((cls) => (
+                  <option key={cls.id} value={cls.id}>
+                    {cls.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Pilih Nama Murid *
               </label>
               <select
+                required
+                disabled={!formData.classId || studentsInSelectedClass.length === 0}
                 value={formData.studentId || ''}
                 onChange={(e) => handleStudentSelect(e.target.value)}
-                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {students.map((st) => {
-                  const cls = classes.find((c) => c.id === st.classId);
-                  return (
-                    <option key={st.id} value={st.id}>
-                      {st.name} ({cls?.name || st.classId} - NIS: {st.nis})
-                    </option>
-                  );
-                })}
+                {!formData.classId ? (
+                  <option value="">Pilih kelas terlebih dahulu</option>
+                ) : studentsInSelectedClass.length === 0 ? (
+                  <option value="">Belum ada murid di kelas ini</option>
+                ) : (
+                  <>
+                    <option value="">-- Pilih Nama Murid --</option>
+                    {studentsInSelectedClass.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.name} (NIS: {st.nis})
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Kelas Otomatis
-              </label>
-              <input
-                type="text"
-                readOnly
-                value={classes.find((c) => c.id === formData.classId)?.name || formData.classId || ''}
-                className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 rounded-lg font-medium text-slate-700 dark:text-slate-300 cursor-not-allowed"
-              />
             </div>
           </div>
 

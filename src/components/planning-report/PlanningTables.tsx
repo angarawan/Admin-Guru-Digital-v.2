@@ -20,6 +20,7 @@ import {
 import {
   AtpRow,
   CpElementSummary,
+  JadwalManualRow,
   KktpItem,
   LkmPeerRow,
   MingguEfektifRow,
@@ -447,12 +448,14 @@ export const KalenderPendidikanSection: React.FC<{
   );
 };
 
-/* ==================== 3. JADWAL MENGAJAR ==================== */
+/* ==================== 3. JADWAL MENGAJAR (MANUAL) ==================== */
 export const JadwalMengajarSection: React.FC<{
   settings: AppSettings;
-  classes: ClassItem[];
-  periods: PeriodTime[];
-  schedules: ScheduleItem[];
+  classes?: ClassItem[];
+  periods?: PeriodTime[];
+  schedules?: ScheduleItem[];
+  rows: JadwalManualRow[];
+  onChangeRows: (next: JadwalManualRow[]) => void;
   semester: string;
   academicYear: string;
   reportDate: string;
@@ -461,9 +464,8 @@ export const JadwalMengajarSection: React.FC<{
   className?: string;
 }> = ({
   settings,
-  classes,
-  periods,
-  schedules,
+  rows,
+  onChangeRows,
   semester,
   academicYear,
   reportDate,
@@ -476,31 +478,33 @@ export const JadwalMengajarSection: React.FC<{
     'Pendidikan Jasmani, Olahraga dan Kesehatan'
   );
 
-  const classMap = React.useMemo(() => {
-    const map = new Map<string, string>();
-    classes.forEach((c) => map.set(c.id, c.name));
-    return map;
-  }, [classes]);
+  const handleUpdateCell = (
+    id: string,
+    field: keyof Omit<JadwalManualRow, 'id'>,
+    value: string
+  ) => {
+    onChangeRows(rows.map((r) => (r.id === id ? { ...r, [field]: value } : r)));
+  };
 
-  const sortedPeriods = React.useMemo(
-    () =>
-      periods.length > 0
-        ? [...periods].sort((a, b) => a.period - b.period)
-        : Array.from({ length: 11 }, (_, i) => ({
-            period: i,
-            name: `Jam ke-${i}`,
-            startTime: '',
-            endTime: '',
-          })),
-    [periods]
-  );
+  const handleAddRow = () => {
+    onChangeRows([
+      ...rows,
+      {
+        id: `jdw-${Date.now()}`,
+        jam: String(rows.length),
+        waktu: '',
+        senin: '',
+        selasa: '',
+        rabu: '',
+        kamis: '',
+        jumat: '',
+      },
+    ]);
+  };
 
-  const getClassesForCell = (day: DayOfWeek, periodNum: number) => {
-    const hits = schedules.filter(
-      (s) => s.day === day && periodNum >= s.periodStart && periodNum <= s.periodEnd
-    );
-    if (hits.length === 0) return '';
-    return hits.map((h) => classMap.get(h.classId) || h.classId).join(', ');
+  const handleDeleteRow = (id: string) => {
+    if (rows.length <= 1) return;
+    onChangeRows(rows.filter((r) => r.id !== id));
   };
 
   if (attachment) {
@@ -508,7 +512,7 @@ export const JadwalMengajarSection: React.FC<{
       <SpreadsheetUploadSection
         sectionKey="lampiran_umum"
         title="Jadwal Mengajar"
-        description="Upload PDF/Excel jadwal mengajar jika ingin mengganti tabel otomatis."
+        description="Upload PDF/Excel jadwal mengajar jika ingin mengganti tabel manual."
         settings={{ ...settings, academicYear }}
         semester={semester}
         reportDate={reportDate}
@@ -524,44 +528,54 @@ export const JadwalMengajarSection: React.FC<{
   return (
     <section className={`report-sub-section report-portrait-section ${className}`}>
       <SectionToolbarToggle
-        label="Jadwal Mengajar (otomatis terhubung dengan data menu Jadwal)"
+        label="Jadwal Mengajar (isi manual: waktu, hari, dan kelas)"
         hasAttachment={false}
         extra={
-          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer">
-            <Upload className="w-3.5 h-3.5" />
-            Upload PDF / Excel Jadwal
-            <input
-              type="file"
-              accept=".pdf,.xlsx,.xls,.csv"
-              className="hidden"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-                  const { renderPdfFileToImages } = await import(
-                    '../assessment-report/pdfToImages'
-                  );
-                  const res = await renderPdfFileToImages(file, {
-                    maxPages: 6,
-                    scale: 1.4,
-                    quality: 0.8,
-                  });
-                  onChangeAttachment({
-                    fileType: 'pdf',
-                    fileName: file.name,
-                    sheetName: 'PDF',
-                    uploadedAt: new Date().toISOString(),
-                    rows: [],
-                    merges: [],
-                    colCount: 0,
-                    pdfPages: res.pages,
-                    totalPdfPages: res.totalPages,
-                  });
-                }
-                e.target.value = '';
-              }}
-            />
-          </label>
+          <>
+            <button
+              type="button"
+              onClick={handleAddRow}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-semibold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Tambah Baris
+            </button>
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer">
+              <Upload className="w-3.5 h-3.5" />
+              Upload PDF / Excel Jadwal
+              <input
+                type="file"
+                accept=".pdf,.xlsx,.xls,.csv"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+                    const { renderPdfFileToImages } = await import(
+                      '../assessment-report/pdfToImages'
+                    );
+                    const res = await renderPdfFileToImages(file, {
+                      maxPages: 6,
+                      scale: 1.4,
+                      quality: 0.8,
+                    });
+                    onChangeAttachment({
+                      fileType: 'pdf',
+                      fileName: file.name,
+                      sheetName: 'PDF',
+                      uploadedAt: new Date().toISOString(),
+                      rows: [],
+                      merges: [],
+                      colCount: 0,
+                      pdfPages: res.pages,
+                      totalPdfPages: res.totalPages,
+                    });
+                  }
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </>
         }
       />
 
@@ -569,18 +583,18 @@ export const JadwalMengajarSection: React.FC<{
         settings={settings}
         titleLines={['JADWAL MENGAJAR']}
       />
-      <p className="text-[12pt] mb-2 text-slate-900">
+      <p className="text-[12pt] mb-2 text-slate-900 print-keep-with-next">
         Mata Pelajaran: {subjectDisplay}
       </p>
 
       <div className="overflow-x-auto print:overflow-visible">
-        <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
+        <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
           <thead>
             <tr className="bg-slate-100">
-              <th className="border border-slate-900 px-2 py-1.5 text-center w-24">
-                Jam Pelajaran
+              <th className="border border-slate-900 px-2 py-1.5 text-center w-20 print:w-16">
+                Jam
               </th>
-              <th className="border border-slate-900 px-2 py-1.5 text-center w-28">
+              <th className="border border-slate-900 px-2 py-1.5 text-center w-32 print:w-28">
                 Waktu
               </th>
               {DAYS_LIST.map((d) => (
@@ -588,22 +602,62 @@ export const JadwalMengajarSection: React.FC<{
                   {d}
                 </th>
               ))}
+              <th className="print:hidden border border-slate-900 px-1.5 py-1.5 text-center w-10">
+                Hps
+              </th>
             </tr>
           </thead>
           <tbody>
-            {sortedPeriods.map((p) => (
-              <tr key={p.period}>
-                <td className="border border-slate-900 px-2 py-1.5 text-center">
-                  {p.period}
+            {rows.map((row) => (
+              <tr key={row.id} className="break-inside-avoid">
+                <td className="border border-slate-900 px-1 py-1 text-center align-middle h-8">
+                  <span className="hidden print:inline">{row.jam}</span>
+                  <input
+                    type="text"
+                    value={row.jam}
+                    onChange={(e) => handleUpdateCell(row.id, 'jam', e.target.value)}
+                    className="print:hidden w-full text-center text-[11pt] px-1 py-0.5 border border-transparent hover:border-slate-300 focus:border-teal-500 rounded bg-transparent focus:outline-none"
+                    placeholder="Jam"
+                  />
                 </td>
-                <td className="border border-slate-900 px-2 py-1.5 text-center whitespace-nowrap">
-                  {p.startTime && p.endTime ? `${p.startTime} – ${p.endTime}` : '-'}
+                <td className="border border-slate-900 px-1 py-1 text-center align-middle h-8">
+                  <span className="hidden print:inline whitespace-nowrap">{row.waktu}</span>
+                  <input
+                    type="text"
+                    value={row.waktu}
+                    onChange={(e) => handleUpdateCell(row.id, 'waktu', e.target.value)}
+                    className="print:hidden w-full text-center text-[11pt] px-1 py-0.5 border border-transparent hover:border-slate-300 focus:border-teal-500 rounded bg-transparent focus:outline-none"
+                    placeholder="07.30 - 08.15"
+                  />
                 </td>
-                {DAYS_LIST.map((d) => (
-                  <td key={d} className="border border-slate-900 px-2 py-1.5 text-center">
-                    {getClassesForCell(d, p.period)}
+                {(['senin', 'selasa', 'rabu', 'kamis', 'jumat'] as const).map((dayKey) => (
+                  <td
+                    key={dayKey}
+                    className="border border-slate-900 px-1 py-1 text-center align-middle h-8"
+                  >
+                    <span className="hidden print:inline whitespace-pre-line">
+                      {row[dayKey]}
+                    </span>
+                    <input
+                      type="text"
+                      value={row[dayKey]}
+                      onChange={(e) => handleUpdateCell(row.id, dayKey, e.target.value)}
+                      className="print:hidden w-full text-center text-[11pt] px-1 py-0.5 border border-transparent hover:border-slate-300 focus:border-teal-500 rounded bg-transparent focus:outline-none"
+                      placeholder="Kelas..."
+                    />
                   </td>
                 ))}
+                <td className="print:hidden border border-slate-900 px-1 py-1 text-center align-middle">
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteRow(row.id)}
+                    disabled={rows.length <= 1}
+                    className="p-1 text-rose-500 hover:bg-rose-50 rounded disabled:opacity-30 cursor-pointer"
+                    title="Hapus baris"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -614,7 +668,7 @@ export const JadwalMengajarSection: React.FC<{
         settings={{ ...settings, academicYear }}
         dateStr={reportDate}
         forceLight
-        className="pt-6"
+        className="pt-5 print:pt-4"
       />
     </section>
   );
@@ -715,7 +769,7 @@ export const MingguEfektifSection: React.FC<{
       />
 
       <div className="overflow-x-auto print:overflow-visible mb-4">
-      <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
+      <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
         <thead>
           <tr className="bg-slate-100">
             <th className="border border-slate-900 px-2 py-1.5 text-center w-10">No</th>
@@ -1037,7 +1091,7 @@ export const ProtaSection: React.FC<{
       <CpSummaryBlock items={cpSummaries} />
 
       <div className="overflow-x-auto print:overflow-visible">
-      <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
+      <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
         <thead>
           <tr className="bg-slate-100">
             <th className="border border-slate-900 px-2.5 py-1.5 text-center">
@@ -1185,23 +1239,23 @@ export const PromesSection: React.FC<{
       <CpSummaryBlock items={cpSummaries} />
 
       <div className="overflow-x-auto print:overflow-visible">
-        <table className="w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[7.5pt] text-slate-900">
+        <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[7.5pt] text-slate-900 print:table-fixed">
           <thead>
             <tr className="bg-sky-100">
               <th
                 rowSpan={2}
-                className="border border-slate-900 px-2 py-1 text-center w-64 print:w-52"
+                className="border border-slate-900 px-2 py-1 text-center w-64 print:w-[27%]"
               >
                 Alur Tujuan Pembelajaran (ATP) / Materi Pembelajaran
               </th>
-              <th rowSpan={2} className="border border-slate-900 px-1 py-1 text-center w-12">
+              <th rowSpan={2} className="border border-slate-900 px-1 py-1 text-center w-12 print:w-[5%]">
                 AW (JP)
               </th>
               {months.map((m) => (
                 <th
                   key={m}
                   colSpan={5}
-                  className="border border-slate-900 px-1 py-0.5 text-center"
+                  className="border border-slate-900 px-0.5 py-0.5 text-center"
                 >
                   {m}
                 </th>
@@ -1212,7 +1266,7 @@ export const PromesSection: React.FC<{
                 [1, 2, 3, 4, 5].map((w) => (
                   <th
                     key={`${m}-${w}`}
-                    className="border border-slate-900 w-6 px-0.5 py-0.5 text-center"
+                    className="border border-slate-900 w-6 print:w-[2.26%] px-0 py-0.5 text-center"
                   >
                     {w}
                   </th>
@@ -1220,40 +1274,40 @@ export const PromesSection: React.FC<{
               )}
             </tr>
           </thead>
-          <tbody>
-            {items.map((item) => (
-              <React.Fragment key={item.id}>
-                <tr className="bg-slate-100 font-bold">
-                  <td colSpan={32} className="border border-slate-900 px-2 py-1 text-blue-950">
-                    {item.judulMateri}
+          {items.map((item) => (
+            <tbody key={item.id} className="keep-together break-inside-avoid">
+              <tr className="bg-slate-100 font-bold">
+                <td colSpan={32} className="border border-slate-900 px-2 py-1 text-blue-950">
+                  {item.judulMateri}
+                </td>
+              </tr>
+              <tr>
+                <td className="border border-slate-900 px-2 py-1.5 align-top leading-snug">
+                  <ol className="list-decimal pl-4 space-y-0.5">
+                    {item.tujuanPembelajaran.map((tp, idx) => (
+                      <li key={idx}>{tp}</li>
+                    ))}
+                  </ol>
+                </td>
+                <td className="border border-slate-900 px-1 py-1.5 align-top text-center font-bold">
+                  {item.alokasiWaktu}
+                </td>
+                {item.weeks.map((cell, wIdx) => (
+                  <td
+                    key={wIdx}
+                    onClick={() => cycleCell(item.id, wIdx)}
+                    title="Klik untuk ganti warna status minggu"
+                    className={`border border-slate-900 px-0.5 py-1 text-center align-middle cursor-pointer print:cursor-default ${TONE_BG[cell.tone]}`}
+                  >
+                    <span className="text-[7.5pt] print:text-[6pt] break-words leading-tight block">
+                      {cell.value}
+                    </span>
                   </td>
-                </tr>
-                <tr>
-                  <td className="border border-slate-900 px-2 py-1.5 align-top leading-snug">
-                    <ol className="list-decimal pl-4 space-y-0.5">
-                      {item.tujuanPembelajaran.map((tp, idx) => (
-                        <li key={idx}>{tp}</li>
-                      ))}
-                    </ol>
-                  </td>
-                  <td className="border border-slate-900 px-1 py-1.5 align-top text-center font-bold">
-                    {item.alokasiWaktu}
-                  </td>
-                  {item.weeks.map((cell, wIdx) => (
-                    <td
-                      key={wIdx}
-                      onClick={() => cycleCell(item.id, wIdx)}
-                      title="Klik untuk ganti warna status minggu"
-                      className={`border border-slate-900 px-0.5 py-1 text-center align-middle cursor-pointer print:cursor-default ${TONE_BG[cell.tone]}`}
-                    >
-                      <span className="text-[7.5pt] print:text-[6.5pt] break-words leading-tight">
-                        {cell.value}
-                      </span>
-                    </td>
-                  ))}
-                </tr>
-              </React.Fragment>
-            ))}
+                ))}
+              </tr>
+            </tbody>
+          ))}
+          <tbody className="keep-together break-inside-avoid">
             <tr className="font-bold bg-slate-200">
               <td className="border border-slate-900 px-2 py-1">Jumlah Jam Efektif</td>
               <td className="border border-slate-900 px-1 py-1 text-center">
@@ -1285,7 +1339,7 @@ export const PromesSection: React.FC<{
         </table>
       </div>
 
-      <div className="mt-2 italic text-[11pt] text-slate-800">
+      <div className="print-keep-with-next break-before-avoid mt-2 italic text-[11pt] text-slate-800">
         <span className="hidden print:inline">{catatan}</span>
         <input
           type="text"
@@ -1299,7 +1353,7 @@ export const PromesSection: React.FC<{
         settings={{ ...settings, academicYear }}
         dateStr={reportDate}
         forceLight
-        className="pt-6"
+        className="pt-4 print:pt-3"
       />
     </section>
   );
@@ -1411,7 +1465,7 @@ export const CpAtpSection: React.FC<{
       <CpSummaryBlock items={cpSummaries} />
 
       <div className="overflow-x-auto print:overflow-visible">
-        <table className="w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[7.5pt] text-slate-900">
+        <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[7.5pt] text-slate-900">
           <thead>
             <tr className="bg-slate-100">
               <th className="border border-slate-900 px-1.5 py-1 text-center">
@@ -1584,7 +1638,7 @@ export const ModulAjarSectionView: React.FC<{
       />
 
       <div className="overflow-x-auto print:overflow-visible">
-      <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
+      <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
         <thead>
           <tr className="bg-slate-100">
             <th className="border border-slate-900 px-2.5 py-1.5 text-center w-48">
@@ -1773,7 +1827,7 @@ export const LkmSectionView: React.FC<{
             </span>
           </p>
           <div className="overflow-x-auto print:overflow-visible">
-          <table className="w-full border-collapse border border-slate-900 text-[12pt]">
+          <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[12pt]">
             <thead>
               <tr className="bg-slate-800 text-white print:bg-slate-200 print:text-slate-900">
                 <th className="border border-slate-900 px-2 py-1.5 text-center w-10">No</th>
@@ -1904,7 +1958,7 @@ export const KktpSectionView: React.FC<{
       <CpSummaryBlock items={cpSummaries} />
 
       <div className="overflow-x-auto print:overflow-visible">
-      <table className="w-full border-collapse border border-slate-900 text-[10.5pt] print:text-[9.5pt] text-slate-900">
+      <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[10.5pt] print:text-[9.5pt] text-slate-900">
         <thead>
           <tr className="bg-slate-100">
             <th rowSpan={2} className="border border-slate-900 px-2 py-1.5 text-center w-64">

@@ -50,29 +50,29 @@ export const OfficialSignatureBlock: React.FC<OfficialSignatureBlockProps> = ({
 
   return (
     <div
-      className={`pt-6 border-t ${borderCol} text-xs ${textMain} break-inside-avoid ${className}`}
+      className={`official-signature-block pt-5 print:pt-4 border-t ${borderCol} text-[12pt] ${textMain} break-inside-avoid break-before-avoid print:break-before-avoid ${className}`}
     >
       {/* Synchronized 2-column grid so every row (including Nama & NIP) stays horizontally aligned */}
       <div className="overflow-x-auto print:overflow-visible">
-        <div className="grid grid-cols-2 gap-x-6 sm:gap-x-12 items-start leading-snug min-w-[460px] sm:min-w-0 print:min-w-0">
+        <div className="grid grid-cols-2 gap-x-6 sm:gap-x-10 items-start leading-[1.35] min-w-[480px] sm:min-w-0 print:min-w-0 text-[12pt]">
           {/* Row 1: Right has Tejakula above Mengetahui */}
           <div />
-          <div className={`${textSub}`}>Tejakula, {formattedDate}</div>
+          <div className={`text-[12pt] ${textSub}`}>Tejakula, {formattedDate}</div>
 
           {/* Row 2: Left has Mengetahui */}
-          <div className={`pl-14 print:pl-12 ${textSub}`}>Mengetahui,</div>
+          <div className={`pl-14 print:pl-12 text-[12pt] ${textSub}`}>Mengetahui,</div>
           <div />
 
           {/* Row 3: Ditandatangani secara elektronik oleh : (underlined) <-> Guru Mata Pelajaran, */}
-          <div className={`pl-14 print:pl-12 ${textSub}`}>
+          <div className={`pl-14 print:pl-12 text-[12pt] ${textSub}`}>
             <span className="underline underline-offset-2">
               Ditandatangani secara elektronik oleh :
             </span>
           </div>
-          <div className={`${textSub}`}>{rightRoleLabel}</div>
+          <div className={`text-[12pt] ${textSub}`}>{rightRoleLabel}</div>
 
           {/* Row 4: Kepala SMA Negeri 1 Tejakula, (with Logo Provinsi top-aligned) <-> Pendidikan Jasmani, Olahraga dan Kesehatan */}
-          <div className={`relative pl-14 print:pl-12 font-medium ${textMain}`}>
+          <div className={`relative pl-14 print:pl-12 font-medium text-[12pt] ${textMain}`}>
             <img
               src="/assets/logo_provinsi.png"
               alt="Logo Provinsi Bali"
@@ -80,13 +80,13 @@ export const OfficialSignatureBlock: React.FC<OfficialSignatureBlockProps> = ({
             />
             <span className="relative z-10">Kepala {schoolDisplay},</span>
           </div>
-          <div className={`font-medium ${textMain}`}>
+          <div className={`font-medium text-[12pt] ${textMain}`}>
             {showSubjectLine ? subjectDisplay : '\u00A0'}
           </div>
 
           {/* Row 5: Compact middle spacer so names are not too far below titles; TTD overlaps text above & below */}
-          <div className="h-7 print:h-6" />
-          <div className="relative h-7 print:h-6">
+          <div className="h-8 print:h-7" />
+          <div className="relative h-8 print:h-7">
             <img
               src="/assets/ttd_guru.png"
               alt="Tanda Tangan Guru"
@@ -95,13 +95,13 @@ export const OfficialSignatureBlock: React.FC<OfficialSignatureBlockProps> = ({
           </div>
 
           {/* Row 6: Principal Name & NIP strictly aligned horizontally with Teacher Name & NIPPPK */}
-          <div className="relative z-10 pl-14 print:pl-12">
-            <p className={`font-bold ${textMain}`}>{principalDisplay}</p>
-            <p className={`text-[11px] font-mono ${textSub}`}>{principalNipDisplay}</p>
+          <div className="relative z-10 pl-14 print:pl-12 text-[12pt]">
+            <p className={`font-bold text-[12pt] ${textMain}`}>{principalDisplay}</p>
+            <p className={`text-[12pt] ${textSub}`}>{principalNipDisplay}</p>
           </div>
-          <div className="relative z-0">
-            <p className={`font-bold ${textMain}`}>{teacherDisplay}</p>
-            <p className={`text-[11px] font-mono ${textSub}`}>{teacherNipDisplay}</p>
+          <div className="relative z-0 text-[12pt]">
+            <p className={`font-bold text-[12pt] ${textMain}`}>{teacherDisplay}</p>
+            <p className={`text-[12pt] ${textSub}`}>{teacherNipDisplay}</p>
           </div>
         </div>
       </div>

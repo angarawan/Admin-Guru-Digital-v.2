@@ -21,8 +21,23 @@ import {
   ReflectionEmotion,
 } from '../../types';
 import { Modal } from '../ui/Modal';
-import { getMaterialsForSemester } from '../../constants/materials';
 import { useConfirm } from '../../context/ConfirmContext';
+
+const ISSUE_TOPIC_SUGGESTIONS = [
+  'Terlambat masuk kelas',
+  'Tidak hadir tanpa keterangan (Alpha)',
+  'Tidak mengerjakan / terlambat mengumpulkan tugas',
+  'Kurang fokus atau mengganggu proses belajar',
+  'Tidak membawa perlengkapan / seragam praktik',
+  'Konflik / perselisihan dengan teman',
+  'Penurunan nilai / kendala memahami materi',
+];
+
+const EMOTION_DISPLAY: Record<ReflectionEmotion, string> = {
+  Senang: 'Lega / Siap Berubah',
+  'Biasa saja': 'Biasa / Tenang',
+  Kesulitan: 'Menyesal / Terbebani',
+};
 
 interface ReflectionCardViewProps {
   reflections: ReflectionCard[];
@@ -63,25 +78,45 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
   }, [classes, selectedClassFilter]);
 
   const todayStr = new Date().toISOString().split('T')[0];
-  const semesterMaterials = getMaterialsForSemester(settings.semester);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Form State
   const [formData, setFormData] = useState<Partial<ReflectionCard>>({
     date: todayStr,
     classId: classes[0]?.id || '',
-    studentId: students[0]?.id || '',
-    studentName: students[0]?.name || '',
-    topic: semesterMaterials[0] || '',
+    studentId: '',
+    studentName: '',
+    topic: '',
     understood: '',
     difficulties: '',
     interestingParts: '',
     improvements: '',
-    emotion: 'Senang',
+    emotion: 'Kesulitan',
     teacherNotes: '',
     followUp: '',
     academicYear: settings.academicYear,
     semester: settings.semester,
   });
+
+  const studentsInSelectedClass = React.useMemo(() => {
+    if (!formData.classId) return [];
+    return students
+      .filter((s) => s.classId === formData.classId)
+      .sort((a, b) => a.name.localeCompare(b.name, 'id'));
+  }, [students, formData.classId]);
+
+  const handleClassSelect = (classId: string) => {
+    const classStudents = students
+      .filter((s) => s.classId === classId)
+      .sort((a, b) => a.name.localeCompare(b.name, 'id'));
+    const first = classStudents[0];
+    setFormData((prev) => ({
+      ...prev,
+      classId,
+      studentId: first?.id || '',
+      studentName: first?.name || '',
+    }));
+  };
 
   const handleStudentSelect = (studentId: string) => {
     const st = students.find((s) => s.id === studentId);
@@ -92,23 +127,29 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
         studentName: st.name,
         classId: st.classId,
       }));
+    } else {
+      setFormData((prev) => ({ ...prev, studentId: '', studentName: '' }));
     }
   };
 
   const openAddModal = () => {
     setEditingCard(null);
-    const firstStudent = students[0];
+    setFormError(null);
+    const defaultClassId = classes[0]?.id || students[0]?.classId || '';
+    const firstStudent = students
+      .filter((s) => s.classId === defaultClassId)
+      .sort((a, b) => a.name.localeCompare(b.name, 'id'))[0];
     setFormData({
       date: todayStr,
-      classId: firstStudent?.classId || classes[0]?.id || '',
+      classId: defaultClassId,
       studentId: firstStudent?.id || '',
       studentName: firstStudent?.name || '',
-      topic: semesterMaterials[0] || '',
+      topic: '',
       understood: '',
       difficulties: '',
       interestingParts: '',
       improvements: '',
-      emotion: 'Senang',
+      emotion: 'Kesulitan',
       teacherNotes: '',
       followUp: '',
       academicYear: settings.academicYear,
@@ -119,7 +160,12 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
 
   const openEditModal = (card: ReflectionCard) => {
     setEditingCard(card);
-    setFormData({ ...card });
+    setFormError(null);
+    const matchedStudent = students.find((s) => s.id === card.studentId);
+    setFormData({
+      ...card,
+      classId: card.classId || matchedStudent?.classId || '',
+    });
     setIsModalOpen(true);
   };
 
@@ -130,10 +176,11 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.studentId || !formData.topic) {
-      alert('Mohon pilih murid dan isi topik materi pembelajaran.');
+    if (!formData.classId || !formData.studentId || !formData.topic?.trim()) {
+      setFormError('Mohon pilih kelas, nama murid, dan isi permasalahan yang direfleksikan.');
       return;
     }
+    setFormError(null);
 
     const item: ReflectionCard = {
       id: editingCard ? editingCard.id : `ref-${Date.now()}`,
@@ -141,12 +188,12 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
       classId: formData.classId || classes[0]?.id || '',
       studentId: formData.studentId || '',
       studentName: formData.studentName || '',
-      topic: formData.topic || '',
+      topic: formData.topic.trim(),
       understood: formData.understood || '',
       difficulties: formData.difficulties || '',
       interestingParts: formData.interestingParts || '',
       improvements: formData.improvements || '',
-      emotion: (formData.emotion as ReflectionEmotion) || 'Senang',
+      emotion: (formData.emotion as ReflectionEmotion) || 'Kesulitan',
       teacherNotes: formData.teacherNotes || '',
       followUp: formData.followUp || '',
       academicYear: formData.academicYear || settings.academicYear,
@@ -217,21 +264,21 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200">
             <Smile className="w-4 h-4 text-emerald-600" />
-            Senang
+            {EMOTION_DISPLAY.Senang}
           </span>
         );
       case 'Biasa saja':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 text-xs font-bold border border-blue-200">
             <Meh className="w-4 h-4 text-blue-600" />
-            Biasa Saja
+            {EMOTION_DISPLAY['Biasa saja']}
           </span>
         );
       case 'Kesulitan':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-50 text-rose-800 text-xs font-bold border border-rose-200">
             <Frown className="w-4 h-4 text-rose-600" />
-            Kesulitan
+            {EMOTION_DISPLAY.Kesulitan}
           </span>
         );
     }
@@ -244,10 +291,10 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
             <MessageSquareHeart className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-            Kartu Refleksi
+            Kartu Refleksi Murid
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Catatan umpan balik murid, perasaan setelah belajar (Senang/Biasa saja/Kesulitan), dan tindak lanjut guru.
+            Refleksi diri bagi murid yang bermasalah (kedisiplinan, kehadiran, perilaku, atau belajar) agar menyadari penyebab, dampak, dan komitmen perbaikan diri.
           </p>
         </div>
 
@@ -257,7 +304,7 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
-          Tulis Kartu Refleksi
+          Tulis Refleksi Murid
         </button>
       </div>
 
@@ -297,10 +344,10 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
             onChange={(e) => setEmotionFilter(e.target.value)}
             className="text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-blue-500 font-medium"
           >
-            <option value="all">Semua Emosi</option>
-            <option value="Senang">Senang</option>
-            <option value="Biasa saja">Biasa Saja</option>
-            <option value="Kesulitan">Kesulitan</option>
+            <option value="all">Semua Kondisi Perasaan</option>
+            <option value="Senang">{EMOTION_DISPLAY.Senang}</option>
+            <option value="Biasa saja">{EMOTION_DISPLAY['Biasa saja']}</option>
+            <option value="Kesulitan">{EMOTION_DISPLAY.Kesulitan}</option>
           </select>
         </div>
 
@@ -308,7 +355,7 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
           <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
           <input
             type="text"
-            placeholder="Cari murid atau materi..."
+            placeholder="Cari murid atau permasalahan..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-slate-50/50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
@@ -398,12 +445,18 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
 
                   <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300 bg-slate-50/70 dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800">
                     <div>
-                      <span className="font-semibold text-slate-900 dark:text-white">Sudah Dipahami:</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">Kejadian &amp; Penyebab:</span>
                       <p className="line-clamp-2 text-slate-600 dark:text-slate-300 mt-0.5">{card.understood || '-'}</p>
                     </div>
-                    {card.difficulties && (
+                    {card.improvements && (
                       <div>
-                        <span className="font-semibold text-rose-700 dark:text-rose-400">Kesulitan:</span>
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">Komitmen Perbaikan:</span>
+                        <p className="line-clamp-2 text-slate-600 dark:text-slate-300 mt-0.5">{card.improvements}</p>
+                      </div>
+                    )}
+                    {!card.improvements && card.difficulties && (
+                      <div>
+                        <span className="font-semibold text-rose-700 dark:text-rose-400">Hambatan Murid:</span>
                         <p className="line-clamp-2 text-slate-600 dark:text-slate-300 mt-0.5">{card.difficulties}</p>
                       </div>
                     )}
@@ -467,10 +520,16 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingCard ? 'Edit Kartu Refleksi' : 'Tulis Kartu Refleksi Belajar'}
+        title={editingCard ? 'Edit Kartu Refleksi Murid' : 'Tulis Kartu Refleksi Murid Bermasalah'}
         maxWidth="2xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {formError && (
+            <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium">
+              {formError}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -485,54 +544,80 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
               />
             </div>
 
-            <div className="sm:col-span-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Pilih Kelas *
+              </label>
+              <select
+                required
+                value={formData.classId || ''}
+                onChange={(e) => handleClassSelect(e.target.value)}
+                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+              >
+                <option value="">-- Pilih Kelas --</option>
+                {classes.map((cls) => (
+                  <option key={cls.id} value={cls.id}>
+                    {cls.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Pilih Murid *
               </label>
               <select
+                required
+                disabled={!formData.classId || studentsInSelectedClass.length === 0}
                 value={formData.studentId || ''}
                 onChange={(e) => handleStudentSelect(e.target.value)}
-                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {students.map((st) => {
-                  const cls = classes.find((c) => c.id === st.classId);
-                  return (
-                    <option key={st.id} value={st.id}>
-                      {st.name} ({cls?.name || st.classId} - NIS: {st.nis})
-                    </option>
-                  );
-                })}
+                {!formData.classId ? (
+                  <option value="">Pilih kelas dulu</option>
+                ) : studentsInSelectedClass.length === 0 ? (
+                  <option value="">Belum ada murid</option>
+                ) : (
+                  <>
+                    <option value="">-- Pilih Nama Murid --</option>
+                    {studentsInSelectedClass.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.name} (NIS: {st.nis})
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Materi Pembelajaran (Semester {settings.semester}) *
+              Permasalahan / Kasus yang Direfleksikan *
             </label>
-            <select
+            <input
+              type="text"
               required
+              list="reflection-issue-suggestions"
               value={formData.topic || ''}
               onChange={(e) => setFormData({ ...formData, topic: e.target.value })}
+              placeholder="Contoh: Terlambat masuk kelas, tidak mengerjakan tugas, konflik dengan teman..."
               className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
-            >
-              {formData.topic && !semesterMaterials.includes(formData.topic) && (
-                <option value={formData.topic}>{formData.topic}</option>
-              )}
-              {semesterMaterials.map((mat) => (
-                <option key={mat} value={mat}>
-                  {mat}
-                </option>
+            />
+            <datalist id="reflection-issue-suggestions">
+              {ISSUE_TOPIC_SUGGESTIONS.map((item) => (
+                <option key={item} value={item} />
               ))}
-            </select>
+            </datalist>
           </div>
 
-          {/* Emoji Selection Bar (Mandatory per section 11) */}
+          {/* Emotion Selection Bar */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              Perasaan Setelah Pembelajaran:
+              Perasaan Murid Saat Merefleksikan Diri:
             </label>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {(['Senang', 'Biasa saja', 'Kesulitan'] as ReflectionEmotion[]).map((emo) => {
                 const isSelected = formData.emotion === emo;
                 const Icon = emo === 'Senang' ? Smile : emo === 'Biasa saja' ? Meh : Frown;
@@ -547,8 +632,8 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 ${isSelected ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`} />
-                    {emo}
+                    <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`} />
+                    <span>{EMOTION_DISPLAY[emo]}</span>
                   </button>
                 );
               })}
@@ -558,26 +643,26 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Apa yang sudah dipahami murid?
+                Apa yang Terjadi &amp; Apa Penyebabnya?
               </label>
               <textarea
                 rows={2}
                 value={formData.understood || ''}
                 onChange={(e) => setFormData({ ...formData, understood: e.target.value })}
-                placeholder="Konsep atau rumus yang berhasil dikuasai..."
+                placeholder="Murid menceritakan secara jujur kejadian dan alasan terjadinya masalah..."
                 className="w-full text-xs p-2.5 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Apa kesulitan yang dialami?
+                Hambatan / Kesulitan yang Dirasakan Murid
               </label>
               <textarea
                 rows={2}
                 value={formData.difficulties || ''}
                 onChange={(e) => setFormData({ ...formData, difficulties: e.target.value })}
-                placeholder="Langkah atau soal yang masih membingungkan..."
+                placeholder="Kesulitan pribadi, lingkungan, atau kebiasaan yang memicu masalah..."
                 className="w-full text-xs p-2.5 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
               />
             </div>
@@ -586,26 +671,26 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Apa hal menarik dari pembelajaran?
+                Dampak terhadap Diri Sendiri &amp; Orang Lain
               </label>
               <textarea
                 rows={2}
                 value={formData.interestingParts || ''}
                 onChange={(e) => setFormData({ ...formData, interestingParts: e.target.value })}
-                placeholder="Aktivitas, diskusi, atau materi favorit siswa..."
+                placeholder="Kesadaran murid tentang dampak perilakunya bagi diri, teman, dan kelas..."
                 className="w-full text-xs p-2.5 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Apa yang perlu diperbaiki ke depan?
+                Komitmen Perbaikan Diri ke Depan
               </label>
               <textarea
                 rows={2}
                 value={formData.improvements || ''}
                 onChange={(e) => setFormData({ ...formData, improvements: e.target.value })}
-                placeholder="Rekomendasi metode, ritme, atau latihan..."
+                placeholder="Langkah nyata dan janji perubahan yang akan dilakukan murid..."
                 className="w-full text-xs p-2.5 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
               />
             </div>
@@ -614,26 +699,26 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Catatan Guru
+                Catatan &amp; Refleksi Guru
               </label>
               <textarea
                 rows={2}
                 value={formData.teacherNotes || ''}
                 onChange={(e) => setFormData({ ...formData, teacherNotes: e.target.value })}
-                placeholder="Observasi guru terhadap murid bersangkutan..."
+                placeholder="Observasi dan arahan guru terhadap sikap/kesadaran murid..."
                 className="w-full text-xs p-2.5 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Tindak Lanjut Pembelajaran
+                Tindak Lanjut / Pendampingan
               </label>
               <textarea
                 rows={2}
                 value={formData.followUp || ''}
                 onChange={(e) => setFormData({ ...formData, followUp: e.target.value })}
-                placeholder="Penguatan, latihan mandiri, pendampingan..."
+                placeholder="Pemantauan berkala, koordinasi wali kelas/BK/orang tua..."
                 className="w-full text-xs p-2.5 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
               />
             </div>
@@ -678,35 +763,35 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
 
             <div className="space-y-2.5">
               <div>
-                <span className="font-bold text-slate-800 dark:text-slate-200 block">Materi Pembelajaran:</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200 block">Permasalahan / Kasus yang Direfleksikan:</span>
                 <p className="text-slate-700 dark:text-slate-300">{activeCard.topic}</p>
               </div>
 
               <div>
-                <span className="font-bold text-slate-800 dark:text-slate-200 block">Yang Sudah Dipahami:</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200 block">Apa yang Terjadi &amp; Apa Penyebabnya:</span>
                 <p className="text-slate-700 dark:text-slate-300">{activeCard.understood || '-'}</p>
               </div>
 
               <div>
-                <span className="font-bold text-slate-800 dark:text-slate-200 block">Kesulitan yang Dialami:</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200 block">Hambatan / Kesulitan yang Dirasakan Murid:</span>
                 <p className="text-slate-700 dark:text-slate-300">{activeCard.difficulties || '-'}</p>
               </div>
 
               <div>
-                <span className="font-bold text-slate-800 dark:text-slate-200 block">Hal Menarik:</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200 block">Dampak terhadap Diri Sendiri &amp; Orang Lain:</span>
                 <p className="text-slate-700 dark:text-slate-300">{activeCard.interestingParts || '-'}</p>
               </div>
 
               <div>
-                <span className="font-bold text-slate-800 dark:text-slate-200 block">Yang Perlu Diperbaiki:</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200 block">Komitmen Perbaikan Diri ke Depan:</span>
                 <p className="text-slate-700 dark:text-slate-300">{activeCard.improvements || '-'}</p>
               </div>
 
               <div className="p-3 bg-blue-50/60 dark:bg-blue-950/40 rounded-lg border border-blue-100 dark:border-blue-900/60 space-y-1">
-                <span className="font-bold text-blue-900 dark:text-blue-300 block">Catatan & Tindak Lanjut Guru:</span>
+                <span className="font-bold text-blue-900 dark:text-blue-300 block">Catatan &amp; Refleksi Guru:</span>
                 <p className="text-slate-700 dark:text-slate-300">{activeCard.teacherNotes || '-'}</p>
                 {activeCard.followUp && (
-                  <p className="text-slate-700 dark:text-slate-300 font-semibold mt-1">Tindak Lanjut: {activeCard.followUp}</p>
+                  <p className="text-slate-700 dark:text-slate-300 font-semibold mt-1">Tindak Lanjut / Pendampingan: {activeCard.followUp}</p>
                 )}
               </div>
             </div>

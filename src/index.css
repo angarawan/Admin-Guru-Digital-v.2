@@ -101,6 +101,14 @@
     border-collapse: collapse !important;
     page-break-inside: auto !important;
     break-inside: auto !important;
+    -webkit-box-decoration-break: clone !important;
+    box-decoration-break: clone !important;
+  }
+
+  table th,
+  table td {
+    -webkit-box-decoration-break: clone !important;
+    box-decoration-break: clone !important;
   }
 
   thead {
@@ -109,6 +117,11 @@
 
   tbody {
     display: table-row-group !important;
+  }
+
+  tbody.keep-together {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
   tfoot {
@@ -121,11 +134,36 @@
     page-break-inside: avoid !important;
   }
 
+  /* Ensure clean closing border at the bottom of continued tables */
+  table.print-bordered-table {
+    border-top: 1px solid #0f172a !important;
+    border-bottom: 1px solid #0f172a !important;
+  }
+
+  table.print-bordered-table > thead > tr:first-child > th {
+    border-top: 1px solid #0f172a !important;
+  }
+
+  table.print-bordered-table > thead > tr:last-child > th {
+    border-bottom: 1px solid #0f172a !important;
+  }
+
+  /* Keep headings attached to the content beneath them */
   h1,
   h2,
-  h3 {
+  h3,
+  h4,
+  .print-keep-with-next {
     break-after: avoid !important;
     page-break-after: avoid !important;
+  }
+
+  /* Never orphan signature blocks alone on a new page */
+  .official-signature-block {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-before: avoid !important;
+    page-break-before: avoid !important;
   }
 
   .print-only {

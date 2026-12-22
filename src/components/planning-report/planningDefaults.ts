@@ -5,6 +5,17 @@ export interface CpElementSummary {
   description: string;
 }
 
+export interface JadwalManualRow {
+  id: string;
+  jam: string;
+  waktu: string;
+  senin: string;
+  selasa: string;
+  rabu: string;
+  kamis: string;
+  jumat: string;
+}
+
 export interface MingguEfektifRow {
   id: string;
   bulan: string;
@@ -80,6 +91,7 @@ export interface PlanningReportState {
   kalenderSkNomor: string;
   kalenderSkTanggal: string;
   kalenderAttachment: UploadedSheetData | null;
+  jadwalRows: JadwalManualRow[];
   jadwalAttachment: UploadedSheetData | null;
   mingguEfektifGanjil: MingguEfektifRow[];
   mingguEfektifGenap: MingguEfektifRow[];
@@ -558,6 +570,19 @@ export const DEFAULT_KKTP_ITEMS: KktpItem[] = DEFAULT_PROTA_ITEMS.map((item, idx
   mahir: '81 – 100%',
 }));
 
+export function createDefaultJadwalRows(): JadwalManualRow[] {
+  return Array.from({ length: 11 }, (_, idx) => ({
+    id: `jdw-${idx}`,
+    jam: String(idx),
+    waktu: '',
+    senin: '',
+    selasa: '',
+    rabu: '',
+    kamis: '',
+    jumat: '',
+  }));
+}
+
 export function createDefaultPlanningReport(): PlanningReportState {
   const tocPages: Record<string, string> = {};
   TOC_SECTIONS.forEach((s) => {
@@ -572,6 +597,7 @@ export function createDefaultPlanningReport(): PlanningReportState {
     kalenderSkNomor: 'B.10.400.3.8.1/1122 / SMAN 1 TEJAKULA/DIKPORA',
     kalenderSkTanggal: '18 Juni 2026',
     kalenderAttachment: null,
+    jadwalRows: createDefaultJadwalRows(),
     jadwalAttachment: null,
     mingguEfektifGanjil: DEFAULT_MINGGU_EFEKTIF_GANJIL,
     mingguEfektifGenap: DEFAULT_MINGGU_EFEKTIF_GENAP,
