@@ -24,7 +24,8 @@ import {
 } from '../../types';
 import { normalizeClassKey } from '../../services/storage';
 import { SchoolKopHeader } from '../ui/SchoolKopHeader';
-import { formatPersonName } from '../../utils/formatPersonName';
+import { OfficialSignatureBlock } from '../ui/OfficialSignatureBlock';
+import { formatPersonName, formatSchoolName, formatSubjectTitle } from '../../utils/formatPersonName';
 
 interface GradesRecapViewProps {
   students: Student[];
@@ -1223,12 +1224,16 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
               <tr>
                 <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Nama Sekolah</td>
                 <td className="py-0.5 pr-2 font-semibold">:</td>
-                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{settings.schoolName || '-'}</td>
+                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{formatSchoolName(settings.schoolName, '-')}</td>
               </tr>
               <tr>
                 <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Mata Pelajaran</td>
                 <td className="py-0.5 pr-2 font-semibold">:</td>
-                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{settings.subject || '-'}</td>
+                <td className="py-0.5 font-bold text-slate-900 dark:text-white">
+                  {!settings.subject || settings.subject.trim().toUpperCase() === 'PJOK'
+                    ? 'PJOK'
+                    : formatSubjectTitle(settings.subject, 'PJOK')}
+                </td>
               </tr>
               <tr>
                 <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Kelas</td>
@@ -1248,7 +1253,7 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
               <tr>
                 <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Guru</td>
                 <td className="py-0.5 pr-2 font-semibold">:</td>
-                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{settings.teacherName || '-'}</td>
+                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{formatPersonName(settings.teacherName, '-')}</td>
               </tr>
             </tbody>
           </table>
@@ -1664,38 +1669,7 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
         </div>
 
         {/* Printable Teacher Signature Area */}
-        <div className="pt-8 border-t border-slate-200 dark:border-slate-800 flex justify-between gap-6 text-xs text-slate-800 dark:text-slate-200">
-          <div className="text-left min-w-[200px]">
-            <p className="text-slate-500 dark:text-slate-400">Mengetahui,</p>
-            <p className="font-semibold text-slate-800 dark:text-slate-200">Kepala Sekolah</p>
-            <div className="h-16" />
-            <p className="font-bold underline text-slate-900 dark:text-white">
-              {formatPersonName(settings.principalName, 'Nama Kepala Sekolah')}
-            </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-              {settings.principalNip ? `NIP. ${settings.principalNip}` : 'NIP. .....................'}
-            </p>
-          </div>
-
-          <div className="text-left min-w-[220px]">
-            <p className="text-slate-500 dark:text-slate-400">
-              Tejakula,{' '}
-              {new Date().toLocaleDateString('id-ID', {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              })}
-            </p>
-            <p className="font-semibold text-slate-800 dark:text-slate-200">Guru Pengajar</p>
-            <div className="h-16" />
-            <p className="font-bold underline text-slate-900 dark:text-white">
-              {formatPersonName(settings.teacherName, 'Guru Pengajar')}
-            </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-              NIP. {settings.teacherNip || '.....................'}
-            </p>
-          </div>
-        </div>
+        <OfficialSignatureBlock settings={settings} />
       </div>
     </div>
   );

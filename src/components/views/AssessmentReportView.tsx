@@ -3,272 +3,692 @@ import {
   Award,
   Printer,
   Download,
-  Filter,
-  Users,
-  GraduationCap,
-  HeartHandshake,
-  BarChart3,
-  CheckCircle2,
-  AlertCircle,
-  School,
   FileSpreadsheet,
+  BarChart3,
+  ClipboardList,
+  FileText,
+  PenLine,
+  Camera,
+  AlertCircle,
+  BookOpen,
+  List,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import {
   Student,
   ClassItem,
   KnowledgeAssessment,
   SkillAssessment,
   AttitudeAssessment,
+  AttendanceRecord,
   AppSettings,
 } from '../../types';
+import { normalizeClassKey } from '../../services/storage';
+import { STORAGE_KEYS } from '../../services/storageKeys';
 import { SchoolKopHeader } from '../ui/SchoolKopHeader';
-import { formatPersonName } from '../../utils/formatPersonName';
+import { OfficialSignatureBlock } from '../ui/OfficialSignatureBlock';
+import {
+  formatPersonName,
+  formatSchoolName,
+  formatSubjectTitle,
+} from '../../utils/formatPersonName';
+import { ReportCoverPage } from '../assessment-report/ReportCoverPage';
+import {
+  DaftarIsiItem,
+  ReportDaftarIsiPage,
+} from '../assessment-report/ReportDaftarIsiPage';
+import {
+  SpreadsheetUploadSection,
+  SpreadsheetSectionKey,
+  UploadedSheetData,
+  KisiKisiMeta,
+  InstrumenSoalMeta,
+} from '../assessment-report/SpreadsheetUploadSection';
+import { WordStyleEditor } from '../assessment-report/WordStyleEditor';
+import {
+  DocumentationSection,
+  DocumentationPhotoItem,
+} from '../assessment-report/DocumentationSection';
 
 interface AssessmentReportViewProps {
   students: Student[];
   classes: ClassItem[];
   knowledgeAssessments: KnowledgeAssessment[];
   skillAssessments: SkillAssessment[];
-  attitudeAssessments: AttitudeAssessment[];
+  attitudeAssessments?: AttitudeAssessment[];
+  attendance?: AttendanceRecord[];
   settings: AppSettings;
 }
 
-type AssessmentTab = 'all' | 'leger' | 'pengetahuan' | 'keterampilan' | 'sikap' | 'pengesahan';
+type AssessmentTab =
+  | 'all'
+  | 'cover'
+  | 'daftar_isi'
+  | 'kisi_kisi'
+  | 'instrumen_soal'
+  | 'analisis_kuantitatif'
+  | 'daftar_nilai'
+  | 'tindak_lanjut'
+  | 'dokumentasi';
+
+const ASSESSMENT_TOC_DEFAULTS: DaftarIsiItem[] = [
+  { id: 'asm-1', label: 'Kisi – kisi soal Formatif', page: '1' },
+  { id: 'asm-2', label: 'Telaah Soal /Analisis Kualitatif', page: '5' },
+  { id: 'asm-3', label: 'Soal Formatif', page: '6' },
+  { id: 'asm-4', label: 'Analisis Kuantitatif hasil', page: '14' },
+  { id: 'asm-5', label: 'Daftar Nilai', page: '21' },
+  { id: 'asm-6', label: 'Rencana Tindak Lanjut', page: '24' },
+  { id: 'asm-7', label: 'Dokumentasi Pelaksanaan Formatif', page: '27' },
+];
+
+type StoredSheetsMap = Record<
+  'kisi_kisi' | 'instrumen_soal' | 'analisis_kuantitatif',
+  UploadedSheetData | null
+>;
+
+interface AssessmentMetaState {
+  kisiKisi: KisiKisiMeta;
+  instrumen: InstrumenSoalMeta;
+  rtlSubtitle: string;
+  rtlYear: string;
+}
+
+interface TpColumnDef {
+  tpNumber: number;
+  label: string;
+  praktekRecords: SkillAssessment[];
+  formatifRecords: KnowledgeAssessment[];
+}
+
+interface ComputedClassGradeReport {
+  classItem: ClassItem;
+  tpDefs: TpColumnDef[];
+  rows: {
+    student: Student;
+    tpScores: { praktek: number | null; formatif: number | null; tpAvg: number | null }[];
+    rataTP: number | null;
+    stsScore: number | null;
+    sasScore: number | null;
+    attendanceScore: number | null;
+    hasData: boolean;
+    nilaiAkhir: number;
+    predicate: string;
+  }[];
+  classAvg: number;
+  passedPercent: number;
+  passedCount: number;
+}
+
+function loadStoredSheets(): StoredSheetsMap {
+  const empty: StoredSheetsMap = {
+    kisi_kisi: null,
+    instrumen_soal: null,
+    analisis_kuantitatif: null,
+  };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.ASSESSMENT_REPORT_SHEETS);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return {
+        kisi_kisi: parsed.kisi_kisi || null,
+        instrumen_soal: parsed.instrumen_soal || null,
+        analisis_kuantitatif: parsed.analisis_kuantitatif || null,
+      };
+    }
+  } catch {
+    // ignore parse error
+  }
+  return empty;
+}
+
+function loadDefaultMeta(settings: AppSettings, semester: string): AssessmentMetaState {
+  const school = formatSchoolName(settings.schoolName) || 'SMA Negeri 1 Tejakula';
+  const subjectFull =
+    formatSubjectTitle(settings.subject) || 'Pendidikan Jasmani, Olahraga dan Kesehatan';
+  const subjectShort = settings.subject?.trim() || 'PJOK';
+  const teacher = formatPersonName(settings.teacherName) || '-';
+  const academicYear = settings.academicYear || '2026/2027';
+
+  return {
+    kisiKisi: {
+      satuanPendidikan: school,
+      mataPelajaran: subjectFull,
+      kelasSemester: `XI/${semester}`,
+      alokasiWaktu: '75 Menit',
+      kurikulum: 'Merdeka',
+      bentukSoal: 'Pilihan Ganda',
+      jumlahSoal: '40',
+    },
+    instrumen: {
+      mataPelajaran: subjectShort,
+      jumlahSoal: '40 Soal',
+      penyusunSoal: teacher,
+      penelaah: '',
+    },
+    rtlSubtitle: `AKHIR SEMESTER ${semester.toUpperCase()}`,
+    rtlYear: academicYear,
+  };
+}
+
+function loadStoredMeta(settings: AppSettings, semester: string): AssessmentMetaState {
+  const defaults = loadDefaultMeta(settings, semester);
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.ASSESSMENT_REPORT_META);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      kisiKisi: { ...defaults.kisiKisi, ...(parsed?.kisiKisi || {}) },
+      instrumen: { ...defaults.instrumen, ...(parsed?.instrumen || {}) },
+      rtlSubtitle: parsed?.rtlSubtitle || defaults.rtlSubtitle,
+      rtlYear: parsed?.rtlYear || defaults.rtlYear,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+function loadStoredRtl(): string {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.ASSESSMENT_REPORT_RTL) || '';
+  } catch {
+    return '';
+  }
+}
+
+function loadStoredDocs(): DocumentationPhotoItem[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.ASSESSMENT_REPORT_DOCS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function computeClassGrades(params: {
+  classItem: ClassItem;
+  students: Student[];
+  knowledgeAssessments: KnowledgeAssessment[];
+  skillAssessments: SkillAssessment[];
+  attendance: AttendanceRecord[];
+  semester: string;
+  academicYear: string;
+  kktpScore: number;
+}): ComputedClassGradeReport {
+  const {
+    classItem,
+    students,
+    knowledgeAssessments,
+    skillAssessments,
+    attendance,
+    semester,
+    academicYear,
+    kktpScore,
+  } = params;
+
+  const isSameClass = (recordClassId: string) => {
+    if (recordClassId === classItem.id) return true;
+    if (recordClassId.toLowerCase() === classItem.name.toLowerCase()) return true;
+    return (
+      normalizeClassKey(recordClassId) === normalizeClassKey(classItem.name) ||
+      normalizeClassKey(recordClassId) === normalizeClassKey(classItem.id)
+    );
+  };
+
+  const classStudents = students
+    .filter((s) => s.isActive && isSameClass(s.classId))
+    .sort((a, b) => a.name.localeCompare(b.name, 'id-ID'));
+
+  const classKnowledge = knowledgeAssessments.filter(
+    (k) =>
+      isSameClass(k.classId) &&
+      (!academicYear || !k.academicYear || k.academicYear === academicYear) &&
+      (!semester || !k.semester || k.semester === semester)
+  );
+
+  const classSkills = skillAssessments.filter(
+    (s) =>
+      isSameClass(s.classId) &&
+      (!academicYear || !s.academicYear || s.academicYear === academicYear) &&
+      (!semester || !s.semester || s.semester === semester)
+  );
+
+  const classAttendance = attendance.filter(
+    (a) =>
+      isSameClass(a.classId) &&
+      (!academicYear || !a.academicYear || a.academicYear === academicYear) &&
+      (!semester || !a.semester || a.semester === semester)
+  );
+
+  const stsRecords: KnowledgeAssessment[] = [];
+  const sasRecords: KnowledgeAssessment[] = [];
+  const formativeRecords: KnowledgeAssessment[] = [];
+
+  classKnowledge.forEach((k) => {
+    const tLower = (k.topic || '').toLowerCase();
+    const type = k.assessmentType;
+    if (type === 'STS' || type === 'PTS' || /\bsts\b|\bpts\b|tengah semester/.test(tLower)) {
+      stsRecords.push(k);
+    } else if (type === 'SAS' || type === 'PAS' || /\bsas\b|\bpas\b|akhir semester/.test(tLower)) {
+      sasRecords.push(k);
+    } else {
+      formativeRecords.push(k);
+    }
+  });
+
+  const extractTp = (rec: { tpNumber?: number; topic?: string }): number | null => {
+    if (typeof rec.tpNumber === 'number' && rec.tpNumber >= 1 && rec.tpNumber <= 10) {
+      return rec.tpNumber;
+    }
+    const match = (rec.topic || '').match(/\bTP\s*([1-5])\b/i);
+    return match ? Number(match[1]) : null;
+  };
+
+  const tpBuckets = new Map<
+    number,
+    { praktek: SkillAssessment[]; formatif: KnowledgeAssessment[] }
+  >();
+  const ensureBucket = (tp: number) => {
+    let b = tpBuckets.get(tp);
+    if (!b) {
+      b = { praktek: [], formatif: [] };
+      tpBuckets.set(tp, b);
+    }
+    return b;
+  };
+
+  const untaggedSkills: SkillAssessment[] = [];
+  classSkills.forEach((rec) => {
+    const tp = extractTp(rec);
+    if (tp !== null) ensureBucket(tp).praktek.push(rec);
+    else untaggedSkills.push(rec);
+  });
+
+  const untaggedFormative: KnowledgeAssessment[] = [];
+  formativeRecords.forEach((rec) => {
+    const tp = extractTp(rec);
+    if (tp !== null) ensureBucket(tp).formatif.push(rec);
+    else untaggedFormative.push(rec);
+  });
+
+  if (untaggedSkills.length > 0 || untaggedFormative.length > 0) {
+    let nextTp = 1;
+    const normTopic = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+    const pTopics = new Map<string, SkillAssessment[]>();
+    untaggedSkills.forEach((r) => {
+      const k = normTopic(r.topic || 'Umum');
+      const arr = pTopics.get(k) || [];
+      arr.push(r);
+      pTopics.set(k, arr);
+    });
+    const fTopics = new Map<string, KnowledgeAssessment[]>();
+    untaggedFormative.forEach((r) => {
+      const k = normTopic(r.topic || 'Umum');
+      const arr = fTopics.get(k) || [];
+      arr.push(r);
+      fTopics.set(k, arr);
+    });
+
+    const usedF = new Set<string>();
+    pTopics.forEach((pRecs, key) => {
+      while (tpBuckets.has(nextTp)) nextTp++;
+      const bucket = ensureBucket(nextTp);
+      bucket.praktek.push(...pRecs);
+      if (fTopics.has(key)) {
+        bucket.formatif.push(...(fTopics.get(key) || []));
+        usedF.add(key);
+      }
+      nextTp++;
+    });
+
+    fTopics.forEach((fRecs, key) => {
+      if (usedF.has(key)) return;
+      while (tpBuckets.has(nextTp)) nextTp++;
+      ensureBucket(nextTp).formatif.push(...fRecs);
+      nextTp++;
+    });
+  }
+
+  const activeTpNums = Array.from(tpBuckets.keys()).sort((a, b) => a - b);
+  const tpNumsToRender = activeTpNums.length > 0 ? activeTpNums : [1];
+  const tpDefs: TpColumnDef[] = tpNumsToRender.map((tp) => {
+    const b = tpBuckets.get(tp);
+    return {
+      tpNumber: tp,
+      label: `TP ${tp}`,
+      praktekRecords: b?.praktek || [],
+      formatifRecords: b?.formatif || [],
+    };
+  });
+
+  const rows = classStudents.map((st) => {
+    const tpScores = tpDefs.map((tp) => {
+      const pRecs = tp.praktekRecords.filter((r) => r.studentId === st.id);
+      const fRecs = tp.formatifRecords.filter((r) => r.studentId === st.id);
+
+      const praktek =
+        pRecs.length > 0
+          ? Math.round((pRecs.reduce((sum, r) => sum + (r.finalScore || 0), 0) / pRecs.length) * 10) / 10
+          : null;
+      const formatif =
+        fRecs.length > 0
+          ? Math.round((fRecs.reduce((sum, r) => sum + (r.score || 0), 0) / fRecs.length) * 10) / 10
+          : null;
+
+      let tpAvg: number | null = null;
+      if (praktek !== null && formatif !== null) {
+        tpAvg = Math.round(((praktek + formatif) / 2) * 10) / 10;
+      } else if (praktek !== null) {
+        tpAvg = praktek;
+      } else if (formatif !== null) {
+        tpAvg = formatif;
+      }
+      return { praktek, formatif, tpAvg };
+    });
+
+    const validTpAvgs = tpScores.map((t) => t.tpAvg).filter((v): v is number => v !== null);
+    const rataTP =
+      validTpAvgs.length > 0
+        ? Math.round((validTpAvgs.reduce((a, b) => a + b, 0) / validTpAvgs.length) * 10) / 10
+        : null;
+
+    const stSts = stsRecords.filter((r) => r.studentId === st.id);
+    const stsScore =
+      stSts.length > 0
+        ? Math.round((stSts.reduce((sum, r) => sum + (r.score || 0), 0) / stSts.length) * 10) / 10
+        : null;
+
+    const stSas = sasRecords.filter((r) => r.studentId === st.id);
+    const sasScore =
+      stSas.length > 0
+        ? Math.round((stSas.reduce((sum, r) => sum + (r.score || 0), 0) / stSas.length) * 10) / 10
+        : null;
+
+    const attRecs = classAttendance.filter((a) => a.studentId === st.id);
+    const h = attRecs.filter((a) => a.status === 'H').length;
+    const t = attRecs.filter((a) => a.status === 'T').length;
+    const s = attRecs.filter((a) => a.status === 'S').length;
+    const i = attRecs.filter((a) => a.status === 'I').length;
+    const a = attRecs.filter((a) => a.status === 'A').length;
+    const totalAtt = h + t + s + i + a;
+
+    const attendanceScore =
+      totalAtt > 0
+        ? Math.round((((h + t) * 1.0 + s * 0.9 + i * 0.8 + a * 0.0) / totalAtt) * 1000) / 10
+        : null;
+
+    const hasData = rataTP !== null || stsScore !== null || sasScore !== null || totalAtt > 0;
+
+    const nilaiAkhir = hasData
+      ? Math.round(
+          ((rataTP ?? 0) * 0.6 +
+            (stsScore ?? 0) * 0.1 +
+            (sasScore ?? 0) * 0.2 +
+            (attendanceScore ?? 0) * 0.1) *
+            10
+        ) / 10
+      : 0;
+
+    const predicate = !hasData
+      ? '-'
+      : nilaiAkhir >= 90
+      ? 'A'
+      : nilaiAkhir >= 80
+      ? 'B'
+      : nilaiAkhir >= 70
+      ? 'C'
+      : 'D';
+
+    return {
+      student: st,
+      tpScores,
+      rataTP,
+      stsScore,
+      sasScore,
+      attendanceScore,
+      hasData,
+      nilaiAkhir,
+      predicate,
+    };
+  });
+
+  const validRows = rows.filter((r) => r.hasData);
+  const classAvg =
+    validRows.length > 0
+      ? Math.round((validRows.reduce((sum, r) => sum + r.nilaiAkhir, 0) / validRows.length) * 10) / 10
+      : 0;
+  const passedCount = validRows.filter((r) => r.nilaiAkhir >= kktpScore).length;
+  const passedPercent =
+    validRows.length > 0 ? Math.round((passedCount / validRows.length) * 100) : 0;
+
+  return {
+    classItem,
+    tpDefs,
+    rows,
+    classAvg,
+    passedPercent,
+    passedCount,
+  };
+}
 
 export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
   students,
   classes,
   knowledgeAssessments,
   skillAssessments,
-  attitudeAssessments,
+  attendance = [],
   settings,
 }) => {
   const [activeTab, setActiveTab] = useState<AssessmentTab>('all');
-  const [selectedClassId, setSelectedClassId] = useState<string>(classes[0]?.id || 'all');
+  const [selectedClassId, setSelectedClassId] = useState<string>('all');
   const [selectedSemester, setSelectedSemester] = useState<string>(settings.semester || 'Ganjil');
   const [kktpScore, setKktpScore] = useState<number>(75);
   const [reportDate, setReportDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
+
+  const [sheets, setSheets] = useState<StoredSheetsMap>(loadStoredSheets);
+  const [meta, setMeta] = useState<AssessmentMetaState>(() =>
+    loadStoredMeta(settings, settings.semester || 'Ganjil')
+  );
+  const [rtlContent, setRtlContent] = useState<string>(loadStoredRtl);
+  const [docs, setDocs] = useState<DocumentationPhotoItem[]>(loadStoredDocs);
 
   useEffect(() => {
-    if (selectedClassId !== 'all' && classes.length > 0 && !classes.some((c) => c.id === selectedClassId)) {
-      setSelectedClassId(classes[0]?.id || 'all');
+    if (
+      selectedClassId !== 'all' &&
+      classes.length > 0 &&
+      !classes.some((c) => c.id === selectedClassId)
+    ) {
+      setSelectedClassId('all');
     }
   }, [classes, selectedClassId]);
 
-  // Filter students with class name fallback
-  const filteredStudents = useMemo(() => {
-    if (selectedClassId === 'all') return students;
-    const curCls = classes.find((c) => c.id === selectedClassId);
-    return students.filter((s) => {
-      if (s.classId === selectedClassId) return true;
-      if (curCls && s.classId.toLowerCase() === curCls.name.toLowerCase()) return true;
-      return false;
-    });
-  }, [students, selectedClassId, classes]);
-
-  // Filter assessments
-  const filteredKnowledge = useMemo(() => {
-    return knowledgeAssessments.filter((k) => {
-      const matchClass = selectedClassId === 'all' || k.classId === selectedClassId;
-      const matchSem = !k.semester || k.semester === selectedSemester;
-      return matchClass && matchSem;
-    });
-  }, [knowledgeAssessments, selectedClassId, selectedSemester]);
-
-  const filteredSkills = useMemo(() => {
-    return skillAssessments.filter((s) => {
-      const matchClass = selectedClassId === 'all' || s.classId === selectedClassId;
-      const matchSem = !s.semester || s.semester === selectedSemester;
-      return matchClass && matchSem;
-    });
-  }, [skillAssessments, selectedClassId, selectedSemester]);
-
-  const filteredAttitudes = useMemo(() => {
-    return attitudeAssessments.filter((a) => {
-      const matchClass = selectedClassId === 'all' || a.classId === selectedClassId;
-      const matchSem = !a.semester || a.semester === selectedSemester;
-      return matchClass && matchSem;
-    });
-  }, [attitudeAssessments, selectedClassId, selectedSemester]);
-
-  // Compute final student grades
-  const studentGrades = useMemo(() => {
-    return filteredStudents.map((st) => {
-      // Pengetahuan
-      const stKnow = filteredKnowledge.filter((k) => k.studentId === st.id);
-      const knowAvg =
-        stKnow.length > 0
-          ? Math.round(stKnow.reduce((acc, cur) => acc + (cur.score || 0), 0) / stKnow.length)
-          : 0;
-
-      // Keterampilan
-      const stSkill = filteredSkills.filter((s) => s.studentId === st.id);
-      const skillAvg =
-        stSkill.length > 0
-          ? Math.round(stSkill.reduce((acc, cur) => acc + (cur.finalScore || 0), 0) / stSkill.length)
-          : 0;
-
-      // Sikap
-      const stAtt = filteredAttitudes.filter((a) => a.studentId === st.id);
-      const attAvg =
-        stAtt.length > 0
-          ? Math.round(
-              stAtt.reduce((acc, cur) => {
-                const s = cur.scores || {};
-                const vals = [
-                  s.discipline || 3,
-                  s.responsibility || 3,
-                  s.cooperation || 3,
-                  s.sportsmanship || 3,
-                  s.confidence || 3,
-                ];
-                const avg4 = vals.reduce((a, b) => a + b, 0) / vals.length;
-                return acc + (avg4 / 4) * 100;
-              }, 0) / stAtt.length
-            )
-          : 0;
-
-      // Nilai Akhir PJOK (40% Keterampilan praktik, 30% Pengetahuan, 30% Sikap sportivitas jika lengkap, atau rerata aktif)
-      let finalScore = 0;
-      const activeScores = [];
-      if (skillAvg > 0) activeScores.push({ val: skillAvg, weight: 0.4 });
-      if (knowAvg > 0) activeScores.push({ val: knowAvg, weight: 0.3 });
-      if (attAvg > 0) activeScores.push({ val: attAvg, weight: 0.3 });
-
-      if (activeScores.length > 0) {
-        const totalWeight = activeScores.reduce((acc, cur) => acc + cur.weight, 0);
-        const weightedSum = activeScores.reduce((acc, cur) => acc + cur.val * cur.weight, 0);
-        finalScore = Math.round(weightedSum / totalWeight);
-      }
-
-      // Predikat
-      let predicate = 'D';
-      if (finalScore >= 90) predicate = 'A';
-      else if (finalScore >= 80) predicate = 'B';
-      else if (finalScore >= kktpScore) predicate = 'C';
-
-      const isPassed = finalScore >= kktpScore;
-
-      // Deskripsi Capaian PJOK
-      let description = '';
-      if (finalScore >= 90) {
-        description =
-          'Sangat mahir dan konsisten dalam mempraktikkan keterampilan gerak, menguasai strategi taktik olahraga, serta menunjukkan sportivitas dan kerjasama yang luar biasa.';
-      } else if (finalScore >= 80) {
-        description =
-          'Mampu mempraktikkan keterampilan gerak dasar dan kombinasi dengan baik, memahami konsep kebugaran jasmani, dan aktif bekerjasama dalam tim.';
-      } else if (finalScore >= kktpScore) {
-        description =
-          'Cukup menguasai teknik dasar olahraga dan memahami konsep kesehatan jasmani, perlu sedikit peningkatan konsistensi dan kelenturan gerak.';
-      } else if (finalScore > 0) {
-        description =
-          'Perlu bimbingan dan pendampingan remedial dalam penguasaan teknik dasar praktik lapangan serta peningkatan motivasi kebugaran jasmani.';
-      } else {
-        description = 'Belum ada penilaian yang tercatat pada semester ini.';
-      }
-
-      return {
-        ...st,
-        knowledgeAvg: knowAvg,
-        skillAvg: skillAvg,
-        attitudeAvg: attAvg,
-        finalScore: finalScore,
-        predicate: predicate,
-        isPassed: isPassed,
-        description: description,
-      };
-    });
-  }, [filteredStudents, filteredKnowledge, filteredSkills, filteredAttitudes, kktpScore]);
-
-  // Statistics
-  const stats = useMemo(() => {
-    const validScores = studentGrades.map((s) => s.finalScore).filter((v) => v > 0);
-    if (validScores.length === 0) {
-      return { avg: 0, highest: 0, lowest: 0, passedPercent: 0, passedCount: 0 };
-    }
-    const sum = validScores.reduce((a, b) => a + b, 0);
-    const avg = Math.round(sum / validScores.length);
-    const highest = Math.max(...validScores);
-    const lowest = Math.min(...validScores);
-    const passedCount = studentGrades.filter((s) => s.isPassed && s.finalScore > 0).length;
-    const passedPercent = Math.round((passedCount / validScores.length) * 100);
-
-    return { avg, highest, lowest, passedPercent, passedCount };
-  }, [studentGrades]);
-
-  const selectedClassName =
-    selectedClassId === 'all'
-      ? 'Semua Kelas'
-      : classes.find((c) => c.id === selectedClassId)?.name || 'Kelas';
-
-  const formatIndoDate = (dateStr: string) => {
-    if (!dateStr) return '-';
+  const updateMeta = (next: AssessmentMetaState) => {
+    setMeta(next);
     try {
-      const [y, m, d] = dateStr.split('-');
-      const months = [
-        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-      ];
-      return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1]} ${y}`;
+      localStorage.setItem(STORAGE_KEYS.ASSESSMENT_REPORT_META, JSON.stringify(next));
     } catch {
-      return dateStr;
+      // ignore storage error
     }
   };
+
+  const handleUpdateSheet = (key: SpreadsheetSectionKey, next: UploadedSheetData | null) => {
+    if (key === 'lampiran_umum') return;
+    setStorageWarning(null);
+    setSheets((prev) => {
+      const updated: StoredSheetsMap = { ...prev, [key]: next };
+      try {
+        localStorage.setItem(STORAGE_KEYS.ASSESSMENT_REPORT_SHEETS, JSON.stringify(updated));
+      } catch {
+        setStorageWarning(
+          'Ukuran file terlalu besar untuk penyimpanan lokal browser. Data tetap tampil selama halaman belum dimuat ulang.'
+        );
+      }
+      return updated;
+    });
+  };
+
+  const handleUpdateRtl = (nextHtml: string) => {
+    setStorageWarning(null);
+    setRtlContent(nextHtml);
+    try {
+      localStorage.setItem(STORAGE_KEYS.ASSESSMENT_REPORT_RTL, nextHtml);
+    } catch {
+      setStorageWarning('Gagal menyimpan teks Rencana Tindak Lanjut ke penyimpanan lokal.');
+    }
+  };
+
+  const handleUpdateDocs = (nextDocs: DocumentationPhotoItem[]) => {
+    setStorageWarning(null);
+    setDocs(nextDocs);
+    try {
+      localStorage.setItem(STORAGE_KEYS.ASSESSMENT_REPORT_DOCS, JSON.stringify(nextDocs));
+    } catch {
+      setStorageWarning(
+        'Ruang penyimpanan lokal browser penuh untuk menyimpan terlalu banyak foto. Hapus sebagian foto atau gunakan ukuran lebih kecil.'
+      );
+    }
+  };
+
+  const classesToReport = useMemo(() => {
+    if (selectedClassId === 'all') return classes;
+    const found = classes.find((c) => c.id === selectedClassId);
+    return found ? [found] : [];
+  }, [classes, selectedClassId]);
+
+  const classGradeReports = useMemo(() => {
+    return classesToReport.map((classItem) =>
+      computeClassGrades({
+        classItem,
+        students,
+        knowledgeAssessments,
+        skillAssessments,
+        attendance,
+        semester: selectedSemester,
+        academicYear: settings.academicYear || '',
+        kktpScore,
+      })
+    );
+  }, [
+    classesToReport,
+    students,
+    knowledgeAssessments,
+    skillAssessments,
+    attendance,
+    selectedSemester,
+    settings.academicYear,
+    kktpScore,
+  ]);
 
   const handlePrint = () => {
     window.print();
   };
 
-  // Export to CSV
-  const handleExportCSV = () => {
-    const headers = [
-      'No',
-      'NISN',
-      'Nama Murid',
-      'L/P',
-      'Kelas',
-      'Nilai Pengetahuan',
-      'Nilai Keterampilan',
-      'Nilai Sikap',
-      'Nilai Akhir PJOK',
-      'Predikat',
-      'Status KKTP',
-      'Deskripsi Capaian',
-    ];
+  const handleExportDaftarNilaiExcel = () => {
+    const wb = XLSX.utils.book_new();
+    if (classGradeReports.length === 0) return;
 
-    const rows = studentGrades.map((s, idx) => [
-      idx + 1,
-      `'${s.nisn || s.nis || ''}`,
-      `"${s.name}"`,
-      s.gender,
-      classes.find((c) => c.id === s.classId)?.name || '',
-      s.knowledgeAvg,
-      s.skillAvg,
-      s.attitudeAvg,
-      s.finalScore,
-      s.predicate,
-      s.isPassed ? 'TUNTAS' : 'BELUM TUNTAS',
-      `"${s.description}"`,
-    ]);
+    classGradeReports.forEach((rep) => {
+      const headerTop = [
+        'No',
+        'Nama Murid',
+        'L/P',
+        ...rep.tpDefs.flatMap((tp) => [`${tp.label} (P)`, `${tp.label} (F)`]),
+        'STS',
+        'SAS',
+        'Hadir',
+        'Nilai Akhir',
+        'Predikat',
+      ];
+      const rows: (string | number)[][] = [headerTop];
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,\uFEFF' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+      rep.rows.forEach((r, idx) => {
+        rows.push([
+          idx + 1,
+          r.student.name,
+          r.student.gender,
+          ...r.tpScores.flatMap((s) => [s.praktek ?? '-', s.formatif ?? '-']),
+          r.stsScore ?? '-',
+          r.sasScore ?? '-',
+          r.attendanceScore ?? '-',
+          r.hasData ? r.nilaiAkhir : '-',
+          r.predicate,
+        ]);
+      });
 
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `Laporan_Penilaian_PJOK_${selectedClassName.replace(/\s+/g, '_')}_Semester_${selectedSemester}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      const sheetName = rep.classItem.name.slice(0, 30).replace(/[\\/*?:[\]]/g, '-');
+      XLSX.utils.book_append_sheet(wb, ws, sheetName || 'Kelas');
+    });
+
+    XLSX.writeFile(wb, `Daftar_Nilai_Laporan_Penilaian_Semester_${selectedSemester}.xlsx`);
   };
+
+  const schoolDisplay = formatSchoolName(settings.schoolName, '-') || 'SMA Negeri 1 Tejakula';
+  const subjectRecapDisplay =
+    !settings.subject || settings.subject.trim().toUpperCase() === 'PJOK'
+      ? 'PJOK'
+      : formatSubjectTitle(settings.subject, 'PJOK');
+  const subjectFullDisplay =
+    formatSubjectTitle(settings.subject) || 'Pendidikan Jasmani, Olahraga dan Kesehatan';
+  const teacherDisplay = formatPersonName(settings.teacherName, '-');
+
+  const tabs: {
+    id: AssessmentTab;
+    label: string;
+    orientation?: 'Lanskap' | 'Potrait';
+    icon: React.ElementType;
+  }[] = [
+    { id: 'all', label: 'Semua Bagian', icon: FileSpreadsheet },
+    { id: 'cover', label: 'Cover', orientation: 'Potrait', icon: BookOpen },
+    { id: 'daftar_isi', label: 'Daftar Isi', orientation: 'Potrait', icon: List },
+    { id: 'kisi_kisi', label: '1. Kisi-kisi Soal', orientation: 'Lanskap', icon: ClipboardList },
+    { id: 'instrumen_soal', label: '2. Instrumen Soal', orientation: 'Lanskap', icon: FileText },
+    { id: 'analisis_kuantitatif', label: '3. Analisis Kualitatif/Kuantitatif', orientation: 'Lanskap', icon: BarChart3 },
+    { id: 'daftar_nilai', label: '4. Daftar Nilai', orientation: 'Potrait', icon: Award },
+    { id: 'tindak_lanjut', label: '5. Rencana Tindak Lanjut', orientation: 'Potrait', icon: PenLine },
+    { id: 'dokumentasi', label: '6. Dokumentasi', orientation: 'Potrait', icon: Camera },
+  ];
+
+  const showSection = (id: Exclude<AssessmentTab, 'all'>) =>
+    activeTab === 'all' || activeTab === id;
 
   return (
     <div className="space-y-6 pb-12">
+      {/* Mixed Orientation Print Rules */}
+      <style>{`
+        @media print {
+          @page landscape_page {
+            size: A4 landscape;
+            margin: 1cm 1.2cm;
+          }
+          @page portrait_page {
+            size: A4 portrait;
+            margin: 1.2cm 1.4cm;
+          }
+          .report-landscape-section {
+            page: landscape_page;
+            page-break-before: always;
+            break-before: page;
+          }
+          .report-portrait-section {
+            page: portrait_page;
+            page-break-before: always;
+            break-before: page;
+          }
+          .report-first-section {
+            page-break-before: auto !important;
+            break-before: auto !important;
+          }
+          .report-class-page-break {
+            page-break-before: always;
+            break-before: page;
+          }
+        }
+      `}</style>
+
       {/* Header and Controls (Hidden when printing) */}
       <div className="print:hidden space-y-4">
         <div className="bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
@@ -276,29 +696,31 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
             <div>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/20 backdrop-blur-xs text-white mb-2">
                 <Award className="w-3.5 h-3.5" />
-                Laporan Asesmen & Leger Rapor PJOK
+                Portofolio Laporan Penilaian
               </span>
               <h1 className="text-2xl font-black tracking-tight text-white">
-                Laporan Penilaian Capaian Pembelajaran
+                Laporan Penilaian
               </h1>
               <p className="text-xs text-emerald-100 max-w-2xl mt-1 leading-relaxed">
-                Rekapitulasi resmi nilai Pengetahuan, Keterampilan Praktik Olahraga, dan Sikap Sportivitas
-                peserta didik dilengkapi predikat, status ketercapaian KKTP, dan lembar pengesahan tanda tangan.
+                Dilengkapi Cover resmi, Kisi-kisi Soal, Lembar Telaah/Instrumen Soal, Hasil
+                Analisis (PDF/Excel), Daftar Nilai per kelas sesuai Rekap Nilai, Rencana Tindak
+                Lanjut, dan Dokumentasi Foto dalam font Times New Roman 12.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={handleExportCSV}
-                className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-800 text-white font-bold text-xs shadow-md hover:bg-emerald-900 transition-all border border-emerald-500/50"
+                disabled={classGradeReports.length === 0}
+                onClick={handleExportDaftarNilaiExcel}
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-800 text-white font-bold text-xs shadow-md hover:bg-emerald-900 disabled:opacity-50 transition-all border border-emerald-500/50 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                Ekspor Excel / CSV
+                Export Daftar Nilai
               </button>
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-emerald-800 font-bold text-xs shadow-md hover:bg-emerald-50 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-emerald-800 font-bold text-xs shadow-md hover:bg-emerald-50 transition-all cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
                 Cetak / Simpan PDF
@@ -307,19 +729,19 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
           </div>
         </div>
 
-        {/* Filter controls */}
+        {/* Filter & Navigation Tabs */}
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
               <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                Pilih Kelas:
+                Filter Kelas (Daftar Nilai):
               </label>
               <select
                 value={selectedClassId}
                 onChange={(e) => setSelectedClassId(e.target.value)}
-                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:ring-2 focus:ring-emerald-500"
+                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
               >
-                <option value="all">Semua Kelas</option>
+                <option value="all">Semua Kelas (Per Halaman PDF)</option>
                 {classes.map((c) => (
                   <option key={c.id} value={c.id}>
                     Kelas {c.name}
@@ -335,7 +757,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
               <select
                 value={selectedSemester}
                 onChange={(e) => setSelectedSemester(e.target.value)}
-                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:ring-2 focus:ring-emerald-500"
+                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
               >
                 <option value="Ganjil">Semester Ganjil</option>
                 <option value="Genap">Semester Genap</option>
@@ -344,534 +766,540 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
 
             <div>
               <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                Kriteria Ketuntasan (KKTP):
+                KKTP:
               </label>
               <input
                 type="number"
                 min={50}
                 max={100}
                 value={kktpScore}
-                onChange={(e) => setKktpScore(Number(e.target.value))}
-                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold focus:ring-2 focus:ring-emerald-500"
+                onChange={(e) => setKktpScore(Number(e.target.value) || 75)}
+                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
               />
             </div>
 
             <div>
               <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                Tanggal Pengesahan:
+                Tanggal Tanda Tangan:
               </label>
               <input
                 type="date"
                 value={reportDate}
                 onChange={(e) => setReportDate(e.target.value)}
-                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-emerald-500"
+                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
               />
             </div>
           </div>
 
-          {/* Tab Navigation */}
           <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-            {[
-              { id: 'all', label: 'Laporan Lengkap (Semua Bagian)', icon: FileSpreadsheet },
-              { id: 'leger', label: '1. Rekap Nilai Akhir & Rapor (Leger)', icon: BarChart3 },
-              { id: 'pengetahuan', label: `2. Penilaian Pengetahuan (${filteredKnowledge.length})`, icon: GraduationCap },
-              { id: 'keterampilan', label: `3. Penilaian Keterampilan (${filteredSkills.length})`, icon: Award },
-              { id: 'sikap', label: `4. Penilaian Sikap (${filteredAttitudes.length})`, icon: HeartHandshake },
-              { id: 'pengesahan', label: '5. Lembar Pengesahan Nilai', icon: School },
-            ].map((tab) => {
+            {tabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id as AssessmentTab)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     isActive
                       ? 'bg-emerald-600 text-white shadow-xs'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
-                  {tab.label}
+                  <span>{tab.label}</span>
+                  {tab.orientation && (
+                    <span
+                      className={`text-[9px] px-1 py-0.2 rounded font-bold ${
+                        isActive
+                          ? 'bg-white/20 text-white'
+                          : tab.orientation === 'Lanskap'
+                          ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
+                          : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
+                      }`}
+                    >
+                      {tab.orientation}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Statistical Summary Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">Total Siswa</span>
-            <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
-              {studentGrades.length} <span className="text-xs font-normal text-slate-500">murid</span>
-            </div>
+        {storageWarning && (
+          <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{storageWarning}</span>
           </div>
-
-          <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-            <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 block">Rata-rata Kelas</span>
-            <div className="text-xl font-black text-emerald-700 dark:text-emerald-300 mt-1 font-mono">
-              {stats.avg}
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-            <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 block">Nilai Tertinggi</span>
-            <div className="text-xl font-black text-blue-700 dark:text-blue-300 mt-1 font-mono">
-              {stats.highest}
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-            <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 block">Nilai Terendah</span>
-            <div className="text-xl font-black text-amber-700 dark:text-amber-300 mt-1 font-mono">
-              {stats.lowest}
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs col-span-2 sm:col-span-1">
-            <span className="text-[11px] font-bold text-teal-600 dark:text-teal-400 block">Ketuntasan KKTP</span>
-            <div className="text-xl font-black text-teal-700 dark:text-teal-300 mt-1 font-mono">
-              {stats.passedPercent}%
-            </div>
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* Printable Assessment Document Container */}
-      <div className="printable-area bg-white text-slate-900 shadow-xl rounded-2xl p-6 sm:p-10 border border-slate-200 print:border-none print:shadow-none print:p-0 print:rounded-none font-sans space-y-12 print:space-y-0">
-        {/* ======================= BAGIAN 1: REKAPITULASI NILAI AKHIR (LEGER) ======================= */}
-        {(activeTab === 'all' || activeTab === 'leger') && (
-          <section className="report-sub-section">
-            <div className="mb-4">
-              <SchoolKopHeader
-                forceLight
-                title="I. REKAPITULASI NILAI AKHIR & RAPOR (LEGER)"
-                subtitle={
-                  <span className="font-semibold text-slate-700">
-                    Mata Pelajaran: {settings.subject || 'PJOK'} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear || '2024/2025'}
-                  </span>
-                }
-                rightMeta={
-                  <>
-                    <div><strong>KKTP:</strong> {kktpScore}</div>
-                    <div><strong>Guru:</strong> {settings.teacherName || '-'}</div>
-                    <div><strong>NIP:</strong> {settings.teacherNip || '-'}</div>
-                  </>
-                }
-              />
-            </div>
-
-            {studentGrades.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-[11px] print:text-[8px] print:leading-snug border-collapse border border-slate-800">
-                  <thead>
-                    <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800 text-center">
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-8 print:w-auto">No</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-24 print:w-auto">NISN</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1 print:py-1 text-left">Nama Murid</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-10 print:w-auto">L/P</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto">Kelas</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-20 print:w-auto bg-amber-50 text-amber-900">
-                        Peng.<br />(30%)
-                      </th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-20 print:w-auto bg-emerald-50 text-emerald-900">
-                        Ket.<br />(40%)
-                      </th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-20 print:w-auto bg-rose-50 text-rose-900">
-                        Sikap<br />(30%)
-                      </th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto bg-blue-100 text-blue-900 font-black">
-                        Nilai Akhir
-                      </th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-14 print:w-auto">Pred.</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-24 print:w-auto">KKTP</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1 print:py-1 text-left w-64 print:w-auto">
-                        Deskripsi Capaian Kompetensi
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {studentGrades.map((st, idx) => (
-                      <tr key={st.id} className="hover:bg-slate-50/50">
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-bold">
-                          {idx + 1}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-mono text-[10px] print:text-[7.5px]">
-                          {st.nisn || st.nis || '-'}
-                        </td>
-                        <td className="border border-slate-800 px-3 py-2 print:px-1 print:py-1 font-bold text-slate-900">
-                          {st.name}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-semibold">
-                          {st.gender}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center">
-                          {classes.find((c) => c.id === st.classId)?.name || '-'}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-mono font-semibold">
-                          {st.knowledgeAvg > 0 ? st.knowledgeAvg : '-'}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-mono font-semibold">
-                          {st.skillAvg > 0 ? st.skillAvg : '-'}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-mono font-semibold">
-                          {st.attitudeAvg > 0 ? st.attitudeAvg : '-'}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-mono font-black text-sm print:text-[9px] bg-blue-50/50 text-blue-900">
-                          {st.finalScore > 0 ? st.finalScore : '-'}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-bold">
-                          {st.finalScore > 0 ? st.predicate : '-'}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-bold text-[10px] print:text-[7.5px]">
-                          {st.finalScore > 0 ? (
-                            st.isPassed ? (
-                              <span className="text-emerald-800 font-bold">TUNTAS</span>
-                            ) : (
-                              <span className="text-rose-800 font-bold">BELUM TUNTAS</span>
-                            )
-                          ) : (
-                            <span className="text-slate-400">-</span>
-                          )}
-                        </td>
-                        <td className="border border-slate-800 px-3 py-2 print:px-1 print:py-1 text-slate-700 leading-relaxed text-[10px] print:text-[7.5px]">
-                          {st.description}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="bg-slate-100 font-bold border-t-2 border-slate-800 text-center">
-                      <td colSpan={5} className="border border-slate-800 px-3 py-2 print:px-1 print:py-1 text-right">
-                        RATA-RATA KELAS:
-                      </td>
-                      <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 font-mono">
-                        {Math.round(
-                          studentGrades.reduce((a, b) => a + b.knowledgeAvg, 0) /
-                            (studentGrades.filter((s) => s.knowledgeAvg > 0).length || 1)
-                        ) || '-'}
-                      </td>
-                      <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 font-mono">
-                        {Math.round(
-                          studentGrades.reduce((a, b) => a + b.skillAvg, 0) /
-                            (studentGrades.filter((s) => s.skillAvg > 0).length || 1)
-                        ) || '-'}
-                      </td>
-                      <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 font-mono">
-                        {Math.round(
-                          studentGrades.reduce((a, b) => a + b.attitudeAvg, 0) /
-                            (studentGrades.filter((s) => s.attitudeAvg > 0).length || 1)
-                        ) || '-'}
-                      </td>
-                      <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 font-mono font-black text-blue-900 bg-blue-100">
-                        {stats.avg || '-'}
-                      </td>
-                      <td colSpan={3} className="border border-slate-800 px-3 py-2 print:px-1 print:py-1 text-left text-[10px] print:text-[8px]">
-                        Tingkat Ketuntasan: <strong>{stats.passedPercent}%</strong> ({stats.passedCount} dari {studentGrades.length} murid)
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            ) : (
-              <div className="p-8 text-center border border-dashed border-slate-300 rounded-lg text-slate-500 text-xs">
-                Belum ada data murid pada kelas ini.
-              </div>
-            )}
-          </section>
+      {/* Printable Report Document (Times New Roman 12pt) */}
+      <div className="printable-area report-document-tnr bg-white text-slate-900 shadow-xl rounded-2xl p-5 sm:p-8 border border-slate-200 print:border-none print:shadow-none print:p-0 print:rounded-none space-y-10 print:space-y-0">
+        {/* ======================= COVER RESMI (POTRAIT) ======================= */}
+        {showSection('cover') && (
+          <ReportCoverPage
+            coverKey="penilaian"
+            title="LAPORAN PENILAIAN"
+            subtitle={subjectFullDisplay}
+            settings={settings}
+            semester={selectedSemester}
+            academicYear={meta.rtlYear || settings.academicYear || '2026/2027'}
+            className="report-first-section"
+          />
         )}
 
-        {/* ======================= BAGIAN 2: RINCIAN PENGETAHUAN ======================= */}
-        {(activeTab === 'all' || activeTab === 'pengetahuan') && (
-          <section className="report-sub-section">
-            <div className="mb-4">
-              <SchoolKopHeader
-                forceLight
-                title="II. DAFTAR NILAI ASESMEN PENGETAHUAN (KOGNITIF & FORMATIF)"
-                subtitle={
-                  <span className="font-semibold text-slate-700">
-                    Mata Pelajaran: {settings.subject || 'PJOK'} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear || '2024/2025'}
-                  </span>
-                }
-                rightMeta={
-                  <>
-                    <div><strong>Total Catatan:</strong> {filteredKnowledge.length}</div>
-                    <div><strong>Guru:</strong> {settings.teacherName || '-'}</div>
-                  </>
-                }
-              />
-            </div>
-
-            {filteredKnowledge.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-[11px] print:text-[8.5px] print:leading-snug border-collapse border border-slate-800">
-                  <thead>
-                    <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800 text-center">
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-8 print:w-auto">No</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 w-24 print:w-auto">Tanggal</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Nama Siswa</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto">Kelas</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Materi / Pokok Bahasan</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-20 print:w-auto">Jenis Asesmen</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto font-mono font-black">Nilai</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Catatan Guru</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredKnowledge.map((k, idx) => (
-                      <tr key={k.id} className="hover:bg-slate-50/50">
-                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-bold">{idx + 1}</td>
-                        <td className="border border-slate-800 px-2 py-1.5 print:px-1.5 print:py-1 text-center">{formatIndoDate(k.date)}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 font-bold text-slate-900">{k.studentName}</td>
-                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center">{classes.find((c) => c.id === k.classId)?.name || '-'}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 font-semibold text-slate-900">{k.topic}</td>
-                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-medium">{k.assessmentType || 'Tes Tertulis'}</td>
-                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono font-bold text-sm print:text-[9px]">{k.score}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 text-slate-700">{k.notes || '-'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="p-8 text-center border border-dashed border-slate-300 rounded-lg text-slate-500 text-xs">
-                Belum ada data asesmen pengetahuan yang tersimpan.
-              </div>
-            )}
-          </section>
+        {/* ======================= DAFTAR ISI (POTRAIT) ======================= */}
+        {showSection('daftar_isi') && (
+          <ReportDaftarIsiPage
+            storageKey={STORAGE_KEYS.ASSESSMENT_TOC}
+            defaultItems={ASSESSMENT_TOC_DEFAULTS}
+            className={activeTab === 'daftar_isi' ? 'report-first-section' : ''}
+          />
         )}
 
-        {/* ======================= BAGIAN 3: RINCIAN KETERAMPILAN ======================= */}
-        {(activeTab === 'all' || activeTab === 'keterampilan') && (
-          <section className="report-sub-section">
-            <div className="mb-4">
-              <SchoolKopHeader
-                forceLight
-                title="III. DAFTAR NILAI ASESMEN KETERAMPILAN (PRAKTIK UNJUK KERJA)"
-                subtitle={
-                  <span className="font-semibold text-slate-700">
-                    Mata Pelajaran: {settings.subject || 'PJOK'} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear || '2024/2025'}
-                  </span>
-                }
-                rightMeta={
-                  <>
-                    <div><strong>Total Catatan:</strong> {filteredSkills.length}</div>
-                    <div><strong>Guru:</strong> {settings.teacherName || '-'}</div>
-                  </>
-                }
-              />
-            </div>
-
-            {filteredSkills.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-[11px] print:text-[8.5px] print:leading-snug border-collapse border border-slate-800">
-                  <thead>
-                    <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800 text-center">
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-8 print:w-auto">No</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 w-24 print:w-auto">Tanggal</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Nama Siswa</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto">Kelas</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Keterampilan Gerak / Olahraga</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Indikator Kinerja</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto font-mono font-black">Nilai</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Catatan Gerak</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredSkills.map((s, idx) => (
-                      <tr key={s.id} className="hover:bg-slate-50/50">
-                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-bold">{idx + 1}</td>
-                        <td className="border border-slate-800 px-2 py-1.5 print:px-1.5 print:py-1 text-center">{formatIndoDate(s.date)}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 font-bold text-slate-900">{s.studentName}</td>
-                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center">{classes.find((c) => c.id === s.classId)?.name || '-'}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 font-semibold text-slate-900">{s.topic}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 text-slate-700">
-                          {s.indicators && s.indicators.length > 0
-                            ? s.indicators.map((i) => i.name).join(', ')
-                            : s.practiceType || '-'}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono font-bold text-sm print:text-[9px]">{s.finalScore}</td>
-                        <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 text-slate-700">{s.notes || s.feedback || '-'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="p-8 text-center border border-dashed border-slate-300 rounded-lg text-slate-500 text-xs">
-                Belum ada data asesmen keterampilan yang tersimpan.
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* ======================= BAGIAN 4: RINCIAN SIKAP ======================= */}
-        {(activeTab === 'all' || activeTab === 'sikap') && (
-          <section className="report-sub-section">
-            <div className="mb-4">
-              <SchoolKopHeader
-                forceLight
-                title="IV. DAFTAR NILAI ASESMEN SIKAP (SPORTIVITAS & PROFIL PELAJAR PANCASILA)"
-                subtitle={
-                  <span className="font-semibold text-slate-700">
-                    Mata Pelajaran: {settings.subject || 'PJOK'} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear || '2024/2025'}
-                  </span>
-                }
-                rightMeta={
-                  <>
-                    <div><strong>Total Catatan:</strong> {filteredAttitudes.length}</div>
-                    <div><strong>Guru:</strong> {settings.teacherName || '-'}</div>
-                  </>
-                }
-              />
-            </div>
-
-            {filteredAttitudes.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-[11px] print:text-[8.5px] print:leading-snug border-collapse border border-slate-800">
-                  <thead>
-                    <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800 text-center">
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-8 print:w-auto">No</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 w-24 print:w-auto">Tanggal</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Nama Siswa</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto">Kelas</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Aspek Sikap / Nilai Karakter</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 w-16 print:w-auto font-mono font-black">Nilai</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Catatan Pengamatan Guru</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredAttitudes.map((a, idx) => {
-                      const vals = [
-                        a.scores.discipline || 3,
-                        a.scores.responsibility || 3,
-                        a.scores.cooperation || 3,
-                        a.scores.sportsmanship || 3,
-                        a.scores.confidence || 3,
-                      ];
-                      const attitudeScore = Math.round((vals.reduce((x, y) => x + y, 0) / 20) * 100);
-                      return (
-                        <tr key={a.id} className="hover:bg-slate-50/50">
-                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-bold">{idx + 1}</td>
-                          <td className="border border-slate-800 px-2 py-1.5 print:px-1.5 print:py-1 text-center">{formatIndoDate(a.date)}</td>
-                          <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 font-bold text-slate-900">{a.studentName}</td>
-                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center">{classes.find((c) => c.id === a.classId)?.name || '-'}</td>
-                          <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 font-semibold text-slate-900">
-                            Disiplin, Tanggung Jawab, Kerjasama, Sportivitas, Percaya Diri
-                          </td>
-                          <td className="border border-slate-800 px-2 py-1.5 print:px-1 print:py-1 text-center font-mono font-bold text-sm print:text-[9px]">
-                            {attitudeScore}
-                          </td>
-                          <td className="border border-slate-800 px-3 py-1.5 print:px-1.5 print:py-1 text-slate-700">
-                            {a.behaviorNotes || a.resultSummary || '-'}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="p-8 text-center border border-dashed border-slate-300 rounded-lg text-slate-500 text-xs">
-                Belum ada data asesmen sikap yang tersimpan.
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* ======================= BAGIAN 5: LEMBAR PENGESAHAN NILAI ======================= */}
-        {(activeTab === 'all' || activeTab === 'pengesahan') && (
-          <section className="report-sub-section pt-4 print:pt-0">
-            <div className="mb-4">
-              <SchoolKopHeader
-                forceLight
-                title="V. LEMBAR PENGESAHAN LAPORAN PENILAIAN CAPAIAN PEMBELAJARAN"
-                subtitle={
-                  <span className="font-semibold text-slate-700">
-                    Mata Pelajaran: {settings.subject || 'PJOK'} • Kelas: {selectedClassName} • Semester: {selectedSemester} • Tahun Ajaran: {settings.academicYear || '2024/2025'}
-                  </span>
-                }
-                rightMeta={
-                  <>
-                    <div><strong>KKTP:</strong> {kktpScore}</div>
-                    <div><strong>Rata-rata Kelas:</strong> {stats.avg || '-'}</div>
-                  </>
-                }
-              />
-            </div>
-
-            <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-50 border border-slate-200 rounded-lg p-4 text-xs text-slate-700">
+        {/* ======================= 1. KISI-KISI SOAL (LANSKAP) ======================= */}
+        {showSection('kisi_kisi') && (
+          <SpreadsheetUploadSection
+            sectionKey="kisi_kisi"
+            title="KISI-KISI SOAL"
+            description="Format Excel tanpa kolom Skor Maks dengan identitas kiri-kanan tanpa garis sesuai contoh yang diupload."
+            settings={settings}
+            semester={selectedSemester}
+            reportDate={reportDate}
+            data={sheets.kisi_kisi}
+            hideOldIdentity
+            kisiKisiMeta={meta.kisiKisi}
+            onChange={(next) => handleUpdateSheet('kisi_kisi', next)}
+            className={activeTab === 'kisi_kisi' ? 'report-first-section' : ''}
+            controlsExtra={
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200 dark:border-slate-700 text-[11px]">
                 <div>
-                  Laporan penilaian ini sah digunakan sebagai dasar pengisian nilai rapor semester dan
-                  evaluasi ketercapaian tujuan pembelajaran peserta didik.
+                  <label className="block font-semibold text-slate-600 mb-0.5">Satuan Pendidikan</label>
+                  <input
+                    type="text"
+                    value={meta.kisiKisi.satuanPendidikan}
+                    onChange={(e) =>
+                      updateMeta({ ...meta, kisiKisi: { ...meta.kisiKisi, satuanPendidikan: e.target.value } })
+                    }
+                    className="w-full px-2 py-1 border border-slate-300 rounded bg-white text-slate-900"
+                  />
                 </div>
-                <div className="font-semibold text-slate-800 shrink-0">
-                  Ditetapkan di: {settings.schoolName || 'Sekolah'}, {formatIndoDate(reportDate)}
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-0.5">Mata Pelajaran</label>
+                  <input
+                    type="text"
+                    value={meta.kisiKisi.mataPelajaran}
+                    onChange={(e) =>
+                      updateMeta({ ...meta, kisiKisi: { ...meta.kisiKisi, mataPelajaran: e.target.value } })
+                    }
+                    className="w-full px-2 py-1 border border-slate-300 rounded bg-white text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-0.5">Kelas/Semester</label>
+                  <input
+                    type="text"
+                    value={meta.kisiKisi.kelasSemester}
+                    onChange={(e) =>
+                      updateMeta({ ...meta, kisiKisi: { ...meta.kisiKisi, kelasSemester: e.target.value } })
+                    }
+                    className="w-full px-2 py-1 border border-slate-300 rounded bg-white text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-0.5">Alokasi Waktu</label>
+                  <input
+                    type="text"
+                    value={meta.kisiKisi.alokasiWaktu}
+                    onChange={(e) =>
+                      updateMeta({ ...meta, kisiKisi: { ...meta.kisiKisi, alokasiWaktu: e.target.value } })
+                    }
+                    className="w-full px-2 py-1 border border-slate-300 rounded bg-white text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-0.5">Kurikulum</label>
+                  <input
+                    type="text"
+                    value={meta.kisiKisi.kurikulum}
+                    onChange={(e) =>
+                      updateMeta({ ...meta, kisiKisi: { ...meta.kisiKisi, kurikulum: e.target.value } })
+                    }
+                    className="w-full px-2 py-1 border border-slate-300 rounded bg-white text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-0.5">Bentuk Soal</label>
+                  <input
+                    type="text"
+                    value={meta.kisiKisi.bentukSoal}
+                    onChange={(e) =>
+                      updateMeta({ ...meta, kisiKisi: { ...meta.kisiKisi, bentukSoal: e.target.value } })
+                    }
+                    className="w-full px-2 py-1 border border-slate-300 rounded bg-white text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-0.5">Jumlah Soal</label>
+                  <input
+                    type="text"
+                    value={meta.kisiKisi.jumlahSoal}
+                    onChange={(e) =>
+                      updateMeta({ ...meta, kisiKisi: { ...meta.kisiKisi, jumlahSoal: e.target.value } })
+                    }
+                    className="w-full px-2 py-1 border border-slate-300 rounded bg-white text-slate-900"
+                  />
                 </div>
               </div>
+            }
+          />
+        )}
 
-              {/* Ringkasan Capaian Penilaian */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="border border-slate-300 rounded-lg p-3 text-center">
-                  <div className="text-lg font-black text-slate-900 font-mono">{studentGrades.length}</div>
-                  <div className="text-[11px] font-semibold text-slate-600">Total Murid</div>
+        {/* ======================= 2. INSTRUMEN SOAL / LEMBAR TELAAH SOAL (LANSKAP) ======================= */}
+        {showSection('instrumen_soal') && (
+          <SpreadsheetUploadSection
+            sectionKey="instrumen_soal"
+            title="LEMBAR TELAAH SOAL PILIHAN GANDA"
+            subtitleLine2={schoolDisplay.toUpperCase()}
+            description="Format Excel dan identitas disesuaikan dengan contoh PDF Lembar Telaah Soal Pilihan Ganda."
+            settings={settings}
+            semester={selectedSemester}
+            reportDate={reportDate}
+            data={sheets.instrumen_soal}
+            hideOldIdentity
+            instrumenMeta={meta.instrumen}
+            onChange={(next) => handleUpdateSheet('instrumen_soal', next)}
+            className={activeTab === 'instrumen_soal' ? 'report-first-section' : ''}
+            footnoteLines={
+              <>
+                <div>*) Diisi tanda cek (√) jika sesuai dengan aspek yang ditelaah, atau tanda silang (X) jika tidak sesuai dengan aspek yang ditelaah</div>
+                <div>**) Diisi 1 untuk pengetahuan (knowledge), 2 untuk pemahaman (comprehension), 3 untuk penerapan (application), 4 untuk analisis, 5 untuk sintesis, dan 6 untuk evaluasi.</div>
+              </>
+            }
+            controlsExtra={
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200 dark:border-slate-700 text-[11px]">
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-0.5">Mata Pelajaran</label>
+                  <input
+                    type="text"
+                    value={meta.instrumen.mataPelajaran}
+                    onChange={(e) =>
+                      updateMeta({ ...meta, instrumen: { ...meta.instrumen, mataPelajaran: e.target.value } })
+                    }
+                    className="w-full px-2 py-1 border border-slate-300 rounded bg-white text-slate-900"
+                  />
                 </div>
-                <div className="border border-slate-300 rounded-lg p-3 text-center">
-                  <div className="text-lg font-black text-emerald-700 font-mono">{stats.avg}</div>
-                  <div className="text-[11px] font-semibold text-slate-600">Rata-rata Kelas</div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-0.5">Jumlah Soal</label>
+                  <input
+                    type="text"
+                    value={meta.instrumen.jumlahSoal}
+                    onChange={(e) =>
+                      updateMeta({ ...meta, instrumen: { ...meta.instrumen, jumlahSoal: e.target.value } })
+                    }
+                    className="w-full px-2 py-1 border border-slate-300 rounded bg-white text-slate-900"
+                  />
                 </div>
-                <div className="border border-slate-300 rounded-lg p-3 text-center">
-                  <div className="text-lg font-black text-blue-700 font-mono">{stats.highest} / {stats.lowest}</div>
-                  <div className="text-[11px] font-semibold text-slate-600">Tertinggi / Terendah</div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-0.5">Penyusun Soal</label>
+                  <input
+                    type="text"
+                    value={meta.instrumen.penyusunSoal}
+                    onChange={(e) =>
+                      updateMeta({ ...meta, instrumen: { ...meta.instrumen, penyusunSoal: e.target.value } })
+                    }
+                    className="w-full px-2 py-1 border border-slate-300 rounded bg-white text-slate-900"
+                  />
                 </div>
-                <div className="border border-slate-300 rounded-lg p-3 text-center">
-                  <div className="text-lg font-black text-teal-700 font-mono">{stats.passedPercent}%</div>
-                  <div className="text-[11px] font-semibold text-slate-600">Ketuntasan KKTP ({kktpScore})</div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-0.5">Penelaah</label>
+                  <input
+                    type="text"
+                    value={meta.instrumen.penelaah}
+                    onChange={(e) =>
+                      updateMeta({ ...meta, instrumen: { ...meta.instrumen, penelaah: e.target.value } })
+                    }
+                    placeholder="Nama penelaah soal"
+                    className="w-full px-2 py-1 border border-slate-300 rounded bg-white text-slate-900"
+                  />
                 </div>
               </div>
+            }
+          />
+        )}
 
-              {/* Tanda Tangan */}
-              <div className="grid grid-cols-2 gap-8 sm:gap-16 pt-10 text-xs">
-                <div className="space-y-16 text-left">
-                  <div>
-                    <p className="font-semibold text-slate-700">Mengetahui,</p>
-                    <p className="font-bold text-slate-900 uppercase">Kepala Sekolah</p>
-                  </div>
-                  <div>
-                    <p className="font-bold underline text-slate-900 text-sm">
-                      {formatPersonName(settings.principalName, 'Nama Kepala Sekolah')}
-                    </p>
-                    <p className="text-slate-600 font-mono">
-                      NIP. {settings.principalNip || '_________________________'}
-                    </p>
-                  </div>
+        {/* ======================= 3. HASIL ANALISIS KUALITATIF / KUANTITATIF (LANSKAP, PDF/EXCEL) ======================= */}
+        {showSection('analisis_kuantitatif') && (
+          <SpreadsheetUploadSection
+            sectionKey="analisis_kuantitatif"
+            title="HASIL ANALISIS KUALITATIF / KUANTITATIF"
+            description="Dapat diupload berupa file PDF maupun Excel (.xlsx/.xls/.csv); tampilan dan cetak PDF otomatis menyesuaikan file yang diupload."
+            settings={settings}
+            semester={selectedSemester}
+            reportDate={reportDate}
+            data={sheets.analisis_kuantitatif}
+            allowPdf
+            hideKopHeader={sheets.analisis_kuantitatif?.fileType === 'pdf'}
+            onChange={(next) => handleUpdateSheet('analisis_kuantitatif', next)}
+            className={activeTab === 'analisis_kuantitatif' ? 'report-first-section' : ''}
+          />
+        )}
+
+        {/* ======================= 4. DAFTAR NILAI PER KELAS (POTRAIT, IDENTITAS SESUAI REKAP NILAI) ======================= */}
+        {showSection('daftar_nilai') && (
+          <div className={activeTab === 'daftar_nilai' ? 'report-first-section' : ''}>
+            {classGradeReports.length > 0 ? (
+              classGradeReports.map((rep, classIdx) => {
+                const isFirstBlock = activeTab === 'daftar_nilai' && classIdx === 0;
+                const totalCols = 3 + rep.tpDefs.length * 2 + 5;
+                return (
+                  <section
+                    key={rep.classItem.id}
+                    className={`report-sub-section report-portrait-section ${
+                      classIdx > 0
+                        ? 'mt-10 pt-8 border-t border-dashed border-slate-300 print:mt-0 print:pt-0 print:border-none report-class-page-break'
+                        : ''
+                    } ${isFirstBlock ? 'report-first-section' : ''}`}
+                  >
+                    <div className="mb-3">
+                      <SchoolKopHeader forceLight title="DAFTAR NILAI" />
+                    </div>
+
+                    {/* Exact Identity Block matching GradesRecapView */}
+                    <div className="pb-2.5 mb-3 border-b border-slate-300">
+                      <table className="text-[12pt] text-slate-900">
+                        <tbody>
+                          <tr>
+                            <td className="py-0.5 pr-3 font-medium text-slate-700 whitespace-nowrap">Nama Sekolah</td>
+                            <td className="py-0.5 pr-2 font-semibold">:</td>
+                            <td className="py-0.5 font-bold text-slate-900">{schoolDisplay}</td>
+                          </tr>
+                          <tr>
+                            <td className="py-0.5 pr-3 font-medium text-slate-700 whitespace-nowrap">Mata Pelajaran</td>
+                            <td className="py-0.5 pr-2 font-semibold">:</td>
+                            <td className="py-0.5 font-bold text-slate-900">{subjectRecapDisplay}</td>
+                          </tr>
+                          <tr>
+                            <td className="py-0.5 pr-3 font-medium text-slate-700 whitespace-nowrap">Kelas</td>
+                            <td className="py-0.5 pr-2 font-semibold">:</td>
+                            <td className="py-0.5 font-bold text-slate-900">{rep.classItem.name}</td>
+                          </tr>
+                          <tr>
+                            <td className="py-0.5 pr-3 font-medium text-slate-700 whitespace-nowrap">Semester</td>
+                            <td className="py-0.5 pr-2 font-semibold">:</td>
+                            <td className="py-0.5 font-bold text-slate-900">{selectedSemester}</td>
+                          </tr>
+                          <tr>
+                            <td className="py-0.5 pr-3 font-medium text-slate-700 whitespace-nowrap">Tahun Ajaran</td>
+                            <td className="py-0.5 pr-2 font-semibold">:</td>
+                            <td className="py-0.5 font-bold text-slate-900">{settings.academicYear || '2026/2027'}</td>
+                          </tr>
+                          <tr>
+                            <td className="py-0.5 pr-3 font-medium text-slate-700 whitespace-nowrap">Guru</td>
+                            <td className="py-0.5 pr-2 font-semibold">:</td>
+                            <td className="py-0.5 font-bold text-slate-900">{teacherDisplay}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {rep.rows.length > 0 ? (
+                      <div className="overflow-x-auto print:overflow-visible">
+                        <table className="w-full border-collapse border border-slate-800 text-[11pt] print:text-[8.5pt] print:leading-tight">
+                          <thead>
+                            <tr className="bg-slate-100 text-slate-900 font-bold text-center">
+                              <th rowSpan={2} className="border border-slate-800 px-1.5 py-1.5 w-8 print:w-6">
+                                No
+                              </th>
+                              <th rowSpan={2} className="border border-slate-800 px-2 py-1.5 text-left">
+                                Nama Murid
+                              </th>
+                              <th rowSpan={2} className="border border-slate-800 px-1 py-1.5 w-9 print:w-7">
+                                L/P
+                              </th>
+                              {rep.tpDefs.map((tp) => (
+                                <th
+                                  key={tp.tpNumber}
+                                  colSpan={2}
+                                  className="border border-slate-800 px-1 py-1 bg-indigo-50/70"
+                                >
+                                  {tp.label}
+                                </th>
+                              ))}
+                              <th rowSpan={2} className="border border-slate-800 px-1 py-1.5 w-10 print:w-8 bg-cyan-50/70">
+                                STS
+                              </th>
+                              <th rowSpan={2} className="border border-slate-800 px-1 py-1.5 w-10 print:w-8 bg-sky-50/70">
+                                SAS
+                              </th>
+                              <th rowSpan={2} className="border border-slate-800 px-1 py-1.5 w-11 print:w-9 bg-emerald-50/70">
+                                Hadir
+                              </th>
+                              <th rowSpan={2} className="border border-slate-800 px-1 py-1.5 w-11 print:w-9 bg-blue-100 text-blue-950 font-bold">
+                                NA
+                              </th>
+                              <th rowSpan={2} className="border border-slate-800 px-1 py-1.5 w-10 print:w-8">
+                                Pred
+                              </th>
+                            </tr>
+                            <tr className="bg-slate-50 text-slate-800 font-bold text-center text-[9.5pt] print:text-[7.5pt]">
+                              {rep.tpDefs.map((tp) => (
+                                <React.Fragment key={tp.tpNumber}>
+                                  <th className="border border-slate-800 px-1 py-0.5 w-9 print:w-7" title="Praktek">
+                                    P
+                                  </th>
+                                  <th className="border border-slate-800 px-1 py-0.5 w-9 print:w-7" title="Formatif">
+                                    F
+                                  </th>
+                                </React.Fragment>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rep.rows.map((r, idx) => (
+                              <tr key={r.student.id} className="hover:bg-slate-50/60 print:hover:bg-transparent">
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-semibold">
+                                  {idx + 1}
+                                </td>
+                                <td className="border border-slate-800 px-2 py-1 print:py-0.5 font-medium text-slate-900 whitespace-nowrap">
+                                  {r.student.name}
+                                </td>
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center">
+                                  {r.student.gender}
+                                </td>
+                                {r.tpScores.map((s, tpIdx) => (
+                                  <React.Fragment key={tpIdx}>
+                                    <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center">
+                                      {s.praktek ?? '-'}
+                                    </td>
+                                    <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center">
+                                      {s.formatif ?? '-'}
+                                    </td>
+                                  </React.Fragment>
+                                ))}
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center">
+                                  {r.stsScore ?? '-'}
+                                </td>
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center">
+                                  {r.sasScore ?? '-'}
+                                </td>
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center">
+                                  {r.attendanceScore ?? '-'}
+                                </td>
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-bold bg-blue-50/50 text-blue-950">
+                                  {r.hasData ? r.nilaiAkhir : '-'}
+                                </td>
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-bold">
+                                  {r.predicate}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                          <tfoot>
+                            <tr className="bg-slate-100 font-bold text-[10pt] print:text-[8pt]">
+                              <td
+                                colSpan={totalCols - 2}
+                                className="border border-slate-800 px-2 py-1 text-right"
+                              >
+                                Rata-rata Kelas ({rep.classItem.name}) · Ketuntasan KKTP ({kktpScore}):{' '}
+                                {rep.passedPercent}% ({rep.passedCount}/{rep.rows.length} murid)
+                              </td>
+                              <td className="border border-slate-800 px-1 py-1 text-center font-bold text-blue-950 bg-blue-100">
+                                {rep.classAvg || '-'}
+                              </td>
+                              <td className="border border-slate-800 px-1 py-1 text-center">-</td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                        <div className="mt-1.5 text-[10pt] print:text-[8pt] text-slate-700">
+                          Keterangan: <strong>P</strong> = Praktek, <strong>F</strong> = Formatif,{' '}
+                          <strong>NA</strong> = Nilai Akhir (60% Rata-rata TP + 10% STS + 20% SAS + 10% Kehadiran).
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-8 text-center border border-dashed border-slate-300 rounded-lg text-slate-500 text-[12pt]">
+                        Belum ada data murid aktif pada Kelas {rep.classItem.name}.
+                      </div>
+                    )}
+
+                    <OfficialSignatureBlock
+                      settings={settings}
+                      dateStr={reportDate}
+                      forceLight
+                      className="pt-6 print:pt-4"
+                    />
+                  </section>
+                );
+              })
+            ) : (
+              <section className="report-sub-section report-portrait-section">
+                <div className="p-8 text-center border border-dashed border-slate-300 rounded-lg text-slate-500 text-[12pt]">
+                  Belum ada data kelas yang tersedia untuk menampilkan Daftar Nilai.
                 </div>
+              </section>
+            )}
+          </div>
+        )}
 
-                <div className="space-y-16 text-left justify-self-end min-w-[210px]">
-                  <div>
-                    <p className="font-semibold text-slate-700">
-                      {settings.schoolName ? `${settings.schoolName.split(' ').slice(-1)[0]}, ` : ''}
-                      {formatIndoDate(reportDate)}
-                    </p>
-                    <p className="font-bold text-slate-900 uppercase">
-                      Guru Pengampu {settings.subject || 'PJOK'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-bold underline text-slate-900 text-sm">
-                      {formatPersonName(settings.teacherName, 'Nama Guru PJOK')}
-                    </p>
-                    <p className="text-slate-600 font-mono">
-                      NIP. {settings.teacherNip || '_________________________'}
-                    </p>
-                  </div>
+        {/* ======================= 5. RENCANA TINDAK LANJUT (POTRAIT) ======================= */}
+        {showSection('tindak_lanjut') && (
+          <WordStyleEditor
+            title="Rencana Tindak Lanjut"
+            settings={settings}
+            semester={selectedSemester}
+            reportDate={reportDate}
+            value={rtlContent}
+            onChange={handleUpdateRtl}
+            customHeaderLines={[
+              'RENCANA TINDAK LANJUT',
+              `HASIL ANALISIS SUMATIF ${meta.rtlSubtitle.trim() || `AKHIR SEMESTER ${selectedSemester.toUpperCase()}`}`,
+              `TAHUN AJARAN ${meta.rtlYear.trim() || settings.academicYear || '2026/2027'}`,
+            ]}
+            headerExtraControls={
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
+                    Lanjutan Judul &ldquo;HASIL ANALISIS SUMATIF ...&rdquo; (ketik manual):
+                  </label>
+                  <input
+                    type="text"
+                    value={meta.rtlSubtitle}
+                    onChange={(e) => updateMeta({ ...meta, rtlSubtitle: e.target.value })}
+                    placeholder="AKHIR SEMESTER GANJIL"
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white text-slate-900 font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
+                    Tahun Ajaran:
+                  </label>
+                  <input
+                    type="text"
+                    value={meta.rtlYear}
+                    onChange={(e) => updateMeta({ ...meta, rtlYear: e.target.value })}
+                    placeholder="2026/2027"
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white text-slate-900 font-semibold"
+                  />
                 </div>
               </div>
-            </div>
-          </section>
+            }
+            className={activeTab === 'tindak_lanjut' ? 'report-first-section' : ''}
+          />
+        )}
+
+        {/* ======================= 6. DOKUMENTASI FOTO (POTRAIT) ======================= */}
+        {showSection('dokumentasi') && (
+          <DocumentationSection
+            title="Dokumentasi"
+            settings={settings}
+            semester={selectedSemester}
+            reportDate={reportDate}
+            items={docs}
+            onChange={handleUpdateDocs}
+            className={activeTab === 'dokumentasi' ? 'report-first-section' : ''}
+          />
         )}
       </div>
     </div>

@@ -8,6 +8,8 @@ import {
   TeachingJournal,
   KnowledgeAssessment,
   SkillAssessment,
+  SkillTpIndicatorItem,
+  SkillTpTemplate,
   AttitudeAssessment,
   MentoringJournal,
   ReflectionCard,
@@ -1662,3 +1664,28 @@ export async function purgeKnownDummyData(force = false): Promise<boolean> {
   return changed;
 }
 
+// -------------------------------------------------------------
+// SKILL TP INDICATOR TEMPLATES (WADAH INDIKATOR PER TP 1-5)
+// -------------------------------------------------------------
+export type SkillTpTemplateStore = Record<'Ganjil' | 'Genap', Record<number, SkillTpTemplate>>;
+
+export function getDefaultSkillIndicators(): SkillTpIndicatorItem[] {
+  return [
+    { name: 'Teknik Gerakan Awal / Sikap Tubuh', weight: 1, minScore: 80, maxScore: 88 },
+    { name: 'Pelaksanaan Gerak / Akurasi', weight: 1, minScore: 80, maxScore: 88 },
+    { name: 'Konsistensi & Kelancaran Gerak', weight: 1, minScore: 80, maxScore: 88 },
+    { name: 'Sikap Akhir & Keseimbangan', weight: 1, minScore: 80, maxScore: 88 },
+  ];
+}
+
+export function getSkillTpTemplates(): SkillTpTemplateStore {
+  const stored = getStored<Partial<SkillTpTemplateStore>>(STORAGE_KEYS.SKILL_TP_TEMPLATES, {});
+  return {
+    Ganjil: stored?.Ganjil && typeof stored.Ganjil === 'object' ? stored.Ganjil : {},
+    Genap: stored?.Genap && typeof stored.Genap === 'object' ? stored.Genap : {},
+  };
+}
+
+export function saveSkillTpTemplates(store: SkillTpTemplateStore): void {
+  setStored(STORAGE_KEYS.SKILL_TP_TEMPLATES, store);
+}

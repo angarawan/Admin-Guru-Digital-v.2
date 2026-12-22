@@ -22,16 +22,26 @@ import {
   LayoutGrid,
   ListOrdered,
   Table as TableIcon,
+  FolderCog,
+  AlertCircle,
 } from 'lucide-react';
 import {
   Student,
   ClassItem,
   SkillAssessment,
   SkillAssessmentIndicator,
+  SkillTpIndicatorItem,
+  SkillTpTemplate,
   AttendanceRecord,
   AppSettings,
 } from '../../types';
-import { normalizeClassKey } from '../../services/storage';
+import {
+  normalizeClassKey,
+  getDefaultSkillIndicators,
+  getSkillTpTemplates,
+  saveSkillTpTemplates,
+  SkillTpTemplateStore,
+} from '../../services/storage';
 import { getMaterialsForSemester, TP_OPTIONS } from '../../constants/materials';
 
 interface SkillAssessmentViewProps {
@@ -78,24 +88,107 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
   ];
 
   const todayStr = new Date().toISOString().split('T')[0];
+  const semesterKey: 'Ganjil' | 'Genap' = settings.semester === 'Genap' ? 'Genap' : 'Ganjil';
   const semesterMaterials = useMemo(
     () => getMaterialsForSemester(settings.semester),
     [settings.semester]
   );
 
+  // Per-TP indicator container store (persisted locally per semester & TP 1..5)
+  const [tpTemplateStore, setTpTemplateStore] = useState<SkillTpTemplateStore>(() =>
+    getSkillTpTemplates()
+  );
+  const [isTpContainerOpen, setIsTpContainerOpen] = useState<boolean>(false);
+  const [editingContainerTp, setEditingContainerTp] = useState<number>(1);
+  const [newContainerIndName, setNewContainerIndName] = useState<string>('');
+  const [newContainerMin, setNewContainerMin] = useState<string>('80');
+  const [newContainerMax, setNewContainerMax] = useState<string>('88');
+  const [tpTemplateNotice, setTpTemplateNotice] = useState<string | null>(null);
+  const [isAddingInlineInd, setIsAddingInlineInd] = useState<boolean>(false);
+  const [inlineNewIndName, setInlineNewIndName] = useState<string>('');
+  const [formErrorMsg, setFormErrorMsg] = useState<string | null>(null);
+
+  const resolveIndicatorsForTp = (
+    tp: number,
+    store: SkillTpTemplateStore,
+    semKey: 'Ganjil' | 'Genap'
+  ): {
+    indicators: SkillTpIndicatorItem[];
+    topic?: string;
+    practiceType?: string;
+    isConfigured: boolean;
+  } => {
+    const savedTpl = store[semKey]?.[tp];
+    if (savedTpl && Array.isArray(savedTpl.indicators)) {
+      return {
+        indicators: savedTpl.indicators.map((ind) => ({ ...ind })),
+        topic: savedTpl.topic,
+        practiceType: savedTpl.practiceType,
+        isConfigured: true,
+      };
+    }
+
+    // Fallback: seed from existing saved assessments for this TP if available
+    const matchingAssessments = existingAssessments.filter(
+      (a) =>
+        a.tpNumber === tp &&
+        (!a.semester || a.semester === semKey) &&
+        (!settings.academicYear || !a.academicYear || a.academicYear === settings.academicYear) &&
+        Array.isArray(a.indicators) &&
+        a.indicators.length > 0
+    );
+    const preferred =
+      matchingAssessments.find((a) => a.classId === classes[0]?.id) || matchingAssessments[0];
+    if (preferred) {
+      return {
+        indicators: preferred.indicators.map((ind) => ({
+          name: ind.name,
+          weight: ind.weight || 1,
+          minScore: typeof ind.minScore === 'number' ? ind.minScore : 80,
+          maxScore: typeof ind.maxScore === 'number' ? ind.maxScore : 88,
+        })),
+        topic: preferred.topic,
+        practiceType: preferred.practiceType,
+        isConfigured: true,
+      };
+    }
+
+    return {
+      indicators: getDefaultSkillIndicators(),
+      topic: undefined,
+      practiceType: undefined,
+      isConfigured: false,
+    };
+  };
+
   // Parameters
   const [selectedClassId, setSelectedClassId] = useState<string>(classes[0]?.id || '');
   const [subject, setSubject] = useState<string>(settings.subject || 'PJOK');
   const [selectedTp, setSelectedTp] = useState<number>(1);
-  const [topic, setTopic] = useState<string>(semesterMaterials[0] || 'Permainan Sepak Bola');
-  const [practiceType, setPracticeType] = useState<string>(practiceTypes[0]);
+  const [topic, setTopic] = useState<string>(() => {
+    const initTpl = resolveIndicatorsForTp(1, getSkillTpTemplates(), semesterKey);
+    return initTpl.topic || semesterMaterials[0] || 'Permainan Sepak Bola';
+  });
+  const [practiceType, setPracticeType] = useState<string>(() => {
+    const initTpl = resolveIndicatorsForTp(1, getSkillTpTemplates(), semesterKey);
+    return initTpl.practiceType || practiceTypes[0];
+  });
   const [assessmentDate, setAssessmentDate] = useState<string>(todayStr);
 
-  // Global Min & Max score parameter (default 80 - 88)
-  const [paramMinScore, setParamMinScore] = useState<number>(80);
-  const [paramMaxScore, setParamMaxScore] = useState<number>(88);
-  const [paramMinText, setParamMinText] = useState<string>('80');
-  const [paramMaxText, setParamMaxText] = useState<string>('88');
+  // Indicators list with minScore & maxScore (automatically initialized from TP 1 container)
+  const [indicators, setIndicators] = useState<SkillTpIndicatorItem[]>(() => {
+    return resolveIndicatorsForTp(1, getSkillTpTemplates(), semesterKey).indicators;
+  });
+
+  // Global Min & Max score parameter (synced with initial indicators or default 80 - 88)
+  const [paramMinScore, setParamMinScore] = useState<number>(() => indicators[0]?.minScore ?? 80);
+  const [paramMaxScore, setParamMaxScore] = useState<number>(() => indicators[0]?.maxScore ?? 88);
+  const [paramMinText, setParamMinText] = useState<string>(() =>
+    String(indicators[0]?.minScore ?? 80)
+  );
+  const [paramMaxText, setParamMaxText] = useState<string>(() =>
+    String(indicators[0]?.maxScore ?? 88)
+  );
 
   // Keep selectedClassId synchronized when classes prop changes or if current id is not in classes
   useEffect(() => {
@@ -110,12 +203,16 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
     }
   }, [settings.subject]);
 
-  // Keep topic synchronized when semester changes in Pengaturan
+  // Keep indicators & topic synchronized when semester changes in Pengaturan
   useEffect(() => {
-    if (semesterMaterials.length > 0 && !semesterMaterials.includes(topic)) {
-      setTopic(semesterMaterials[0]);
+    const resolved = resolveIndicatorsForTp(selectedTp, tpTemplateStore, semesterKey);
+    setIndicators(resolved.indicators);
+    if (resolved.topic) {
+      setTopic(resolved.topic);
+    } else if (semesterMaterials.length > 0 && !semesterMaterials.includes(topic)) {
+      setTopic(semesterMaterials[(selectedTp - 1) % semesterMaterials.length]);
     }
-  }, [settings.semester, semesterMaterials]);
+  }, [semesterKey]);
 
   // Selected student IDs for evaluation (multi-select)
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
@@ -140,16 +237,6 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
 
   // View Layout Mode: 'by-indicator' (default per request) | 'by-student' | 'table'
   const [viewMode, setViewMode] = useState<'by-indicator' | 'by-student' | 'table'>('by-indicator');
-
-  // Indicators list with minScore & maxScore
-  const [indicators, setIndicators] = useState<
-    Array<{ name: string; weight: number; minScore: number; maxScore: number }>
-  >([
-    { name: 'Teknik Gerakan Awal / Sikap Tubuh', weight: 1, minScore: 80, maxScore: 88 },
-    { name: 'Pelaksanaan Gerak / Akurasi', weight: 1, minScore: 80, maxScore: 88 },
-    { name: 'Konsistensi & Kelancaran Gerak', weight: 1, minScore: 80, maxScore: 88 },
-    { name: 'Sikap Akhir & Keseimbangan', weight: 1, minScore: 80, maxScore: 88 },
-  ]);
 
   // Helper to get safe numeric score array [min..max] for any indicator
   const getIndicatorRange = (ind: { minScore: number; maxScore: number }): number[] => {
@@ -253,13 +340,84 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
     return counts;
   }, [existingAssessments, selectedClassId, currentClass, settings.academicYear, settings.semester]);
 
+  const updateTpTemplate = (
+    tp: number,
+    patch: Partial<SkillTpTemplate>,
+    syncIfActive = true
+  ) => {
+    setTpTemplateStore((prev) => {
+      const currentSem = prev[semesterKey] || {};
+      const resolved = resolveIndicatorsForTp(tp, prev, semesterKey);
+      const existingTpl = currentSem[tp];
+      const nextTpl: SkillTpTemplate = {
+        tpNumber: tp,
+        topic: patch.topic !== undefined ? patch.topic : (existingTpl?.topic ?? resolved.topic),
+        practiceType:
+          patch.practiceType !== undefined
+            ? patch.practiceType
+            : (existingTpl?.practiceType ?? resolved.practiceType),
+        indicators:
+          patch.indicators !== undefined
+            ? patch.indicators.map((i) => ({ ...i }))
+            : (existingTpl?.indicators ?? resolved.indicators).map((i) => ({ ...i })),
+      };
+      const nextStore: SkillTpTemplateStore = {
+        ...prev,
+        [semesterKey]: {
+          ...currentSem,
+          [tp]: nextTpl,
+        },
+      };
+      saveSkillTpTemplates(nextStore);
+      return nextStore;
+    });
+
+    if (syncIfActive && tp === selectedTp) {
+      if (patch.indicators !== undefined) {
+        setIndicators(patch.indicators.map((i) => ({ ...i })));
+      }
+      if (patch.topic !== undefined) {
+        setTopic(patch.topic);
+      }
+      if (patch.practiceType !== undefined) {
+        setPracticeType(patch.practiceType);
+      }
+    }
+  };
+
+  const configuredTpCount = useMemo(() => {
+    return TP_OPTIONS.filter((tp) => {
+      const tpl = tpTemplateStore[semesterKey]?.[tp];
+      return Boolean(tpl && Array.isArray(tpl.indicators) && tpl.indicators.length > 0);
+    }).length;
+  }, [tpTemplateStore, semesterKey]);
+
   const handleSelectTp = (tp: number) => {
     setSelectedTp(tp);
-    const savedTopic = tpSavedCounts[tp]?.topic;
+    setEditingContainerTp(tp);
+    setFormErrorMsg(null);
+
+    const resolved = resolveIndicatorsForTp(tp, tpTemplateStore, semesterKey);
+    const loadedIndicators = resolved.indicators.map((ind) => ({ ...ind }));
+    setIndicators(loadedIndicators);
+
+    if (loadedIndicators.length > 0) {
+      const minVal = loadedIndicators[0].minScore;
+      const maxVal = Math.max(minVal, loadedIndicators[0].maxScore);
+      setParamMinScore(minVal);
+      setParamMaxScore(maxVal);
+      setParamMinText(String(minVal));
+      setParamMaxText(String(maxVal));
+    }
+
+    const savedTopic = resolved.topic || tpSavedCounts[tp]?.topic;
     if (savedTopic) {
       setTopic(savedTopic);
     } else if (semesterMaterials.length > 0) {
       setTopic(semesterMaterials[(tp - 1) % semesterMaterials.length]);
+    }
+    if (resolved.practiceType) {
+      setPracticeType(resolved.practiceType);
     }
   };
 
@@ -374,7 +532,7 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
     return 'bg-rose-500 text-white border-rose-600 shadow-md ring-2 ring-rose-400/40 ring-offset-1 font-black scale-105';
   };
 
-  // Update parameter global Min/Max & sync all indicators
+  // Update parameter global Min/Max & sync all indicators + active TP container
   const handleParamMinChange = (raw: string) => {
     setParamMinText(raw);
     const parsed = parseInt(raw, 10);
@@ -386,13 +544,13 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
         setParamMaxScore(effectiveMax);
         setParamMaxText(String(effectiveMax));
       }
-      setIndicators((prev) =>
-        prev.map((ind) => ({
-          ...ind,
-          minScore: clampedMin,
-          maxScore: Math.max(clampedMin, ind.maxScore),
-        }))
-      );
+      const nextInds = indicators.map((ind) => ({
+        ...ind,
+        minScore: clampedMin,
+        maxScore: Math.max(clampedMin, ind.maxScore),
+      }));
+      setIndicators(nextInds);
+      updateTpTemplate(selectedTp, { indicators: nextInds }, false);
     }
   };
 
@@ -407,13 +565,13 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
         setParamMinScore(effectiveMin);
         setParamMinText(String(effectiveMin));
       }
-      setIndicators((prev) =>
-        prev.map((ind) => ({
-          ...ind,
-          minScore: Math.min(ind.minScore, clampedMax),
-          maxScore: Math.max(Math.min(ind.minScore, clampedMax), clampedMax),
-        }))
-      );
+      const nextInds = indicators.map((ind) => ({
+        ...ind,
+        minScore: Math.min(ind.minScore, clampedMax),
+        maxScore: Math.max(Math.min(ind.minScore, clampedMax), clampedMax),
+      }));
+      setIndicators(nextInds);
+      updateTpTemplate(selectedTp, { indicators: nextInds }, false);
     }
   };
 
@@ -421,23 +579,23 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
     const parsed = parseInt(raw, 10);
     if (Number.isNaN(parsed)) return;
     const val = Math.max(0, Math.min(100, parsed));
-    setIndicators((prev) =>
-      prev.map((ind, i) => {
-        if (i !== idx) return ind;
-        if (field === 'minScore') {
-          return {
-            ...ind,
-            minScore: val,
-            maxScore: Math.max(val, ind.maxScore),
-          };
-        }
+    const nextInds = indicators.map((ind, i) => {
+      if (i !== idx) return ind;
+      if (field === 'minScore') {
         return {
           ...ind,
-          minScore: Math.min(ind.minScore, val),
-          maxScore: val,
+          minScore: val,
+          maxScore: Math.max(val, ind.maxScore),
         };
-      })
-    );
+      }
+      return {
+        ...ind,
+        minScore: Math.min(ind.minScore, val),
+        maxScore: val,
+      };
+    });
+    setIndicators(nextInds);
+    updateTpTemplate(selectedTp, { indicators: nextInds }, false);
   };
 
   // Initialize grades and default student selection when parameters change
@@ -526,27 +684,90 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
     }));
   };
 
-  const handleAddIndicator = () => {
-    const name = prompt('Masukkan nama kriteria / indikator penilaian:');
-    if (name && name.trim()) {
-      setIndicators((prev) => [
-        ...prev,
-        {
-          name: name.trim(),
-          weight: 1,
-          minScore: paramMinScore,
-          maxScore: Math.max(paramMinScore, paramMaxScore),
-        },
-      ]);
-    }
+  const handleAddInlineIndicatorSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = inlineNewIndName.trim();
+    if (!trimmed) return;
+    setFormErrorMsg(null);
+    const nextInds = [
+      ...indicators,
+      {
+        name: trimmed,
+        weight: 1,
+        minScore: paramMinScore,
+        maxScore: Math.max(paramMinScore, paramMaxScore),
+      },
+    ];
+    setIndicators(nextInds);
+    updateTpTemplate(selectedTp, { indicators: nextInds, topic, practiceType }, false);
+    setInlineNewIndName('');
+    setIsAddingInlineInd(false);
+  };
+
+  const handleInlineRenameIndicator = (idx: number, name: string) => {
+    const nextInds = indicators.map((ind, i) => (i === idx ? { ...ind, name } : ind));
+    setIndicators(nextInds);
+    updateTpTemplate(selectedTp, { indicators: nextInds }, false);
   };
 
   const handleRemoveIndicator = (idx: number) => {
     if (indicators.length <= 1) {
-      alert('Minimal harus ada 1 indikator penilaian.');
+      setFormErrorMsg('Minimal harus ada 1 indikator penilaian pada TP ini.');
       return;
     }
-    setIndicators((prev) => prev.filter((_, i) => i !== idx));
+    setFormErrorMsg(null);
+    const nextInds = indicators.filter((_, i) => i !== idx);
+    setIndicators(nextInds);
+    updateTpTemplate(selectedTp, { indicators: nextInds }, false);
+  };
+
+  // Handlers for Wadah Indikator per TP (pre-assessment setup container)
+  const containerResolved = resolveIndicatorsForTp(editingContainerTp, tpTemplateStore, semesterKey);
+
+  const handleContainerAddIndicator = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = newContainerIndName.trim();
+    if (!trimmed) return;
+    const minParsed = parseInt(newContainerMin, 10);
+    const maxParsed = parseInt(newContainerMax, 10);
+    const safeMin = Number.isFinite(minParsed) ? Math.max(0, Math.min(100, minParsed)) : 80;
+    const safeMax = Number.isFinite(maxParsed)
+      ? Math.max(safeMin, Math.min(100, maxParsed))
+      : Math.max(safeMin, 88);
+
+    const nextList = [
+      ...containerResolved.indicators,
+      { name: trimmed, weight: 1, minScore: safeMin, maxScore: safeMax },
+    ];
+    updateTpTemplate(editingContainerTp, { indicators: nextList });
+    setNewContainerIndName('');
+    setTpTemplateNotice(`Indikator "${trimmed}" tersimpan di wadah TP ${editingContainerTp}.`);
+  };
+
+  const handleContainerUpdateIndicator = (
+    idx: number,
+    patch: Partial<SkillTpIndicatorItem>
+  ) => {
+    const nextList = containerResolved.indicators.map((ind, i) => {
+      if (i !== idx) return ind;
+      const merged = { ...ind, ...patch };
+      merged.minScore = Math.max(0, Math.min(100, merged.minScore));
+      merged.maxScore = Math.max(merged.minScore, Math.min(100, merged.maxScore));
+      return merged;
+    });
+    updateTpTemplate(editingContainerTp, { indicators: nextList });
+  };
+
+  const handleContainerDeleteIndicator = (idx: number) => {
+    const nextList = containerResolved.indicators.filter((_, i) => i !== idx);
+    updateTpTemplate(editingContainerTp, { indicators: nextList });
+    setTpTemplateNotice(`Indikator pada wadah TP ${editingContainerTp} diperbarui.`);
+  };
+
+  const handleContainerResetDefaults = () => {
+    const defaults = getDefaultSkillIndicators();
+    updateTpTemplate(editingContainerTp, { indicators: defaults });
+    setTpTemplateNotice(`Wadah TP ${editingContainerTp} diisi ulang dengan 4 indikator standar.`);
   };
 
   // Student selection helpers
@@ -642,11 +863,18 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
   };
 
   const handleSave = async () => {
-    const targetStudents = chosenStudents.length > 0 ? chosenStudents : classStudents;
-    if (targetStudents.length === 0) {
-      alert('Silakan pilih minimal 1 murid untuk dinilai.');
+    if (indicators.length === 0) {
+      setFormErrorMsg(
+        `TP ${selectedTp} belum memiliki indikator penilaian. Tambahkan minimal 1 indikator terlebih dahulu.`
+      );
       return;
     }
+    const targetStudents = chosenStudents.length > 0 ? chosenStudents : classStudents;
+    if (targetStudents.length === 0) {
+      setFormErrorMsg('Silakan pilih minimal 1 murid untuk dinilai.');
+      return;
+    }
+    setFormErrorMsg(null);
 
     setIsSaving(true);
     setSaveSuccessMsg(null);
@@ -694,6 +922,8 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
         };
       });
 
+      // Ensure active TP's template is persisted with the saved indicators & topic
+      updateTpTemplate(selectedTp, { indicators, topic, practiceType }, false);
       await onSaveAssessmentBatch(recordsToSave);
       const savedKeys = targetStudents.map((s) => `${selectedClassId}-tp${selectedTp}-${s.id}`);
       setSessionSavedKeys((prev) => Array.from(new Set([...prev, ...savedKeys])));
@@ -707,7 +937,7 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
         }, 1200);
       }
     } catch (err: any) {
-      alert('Gagal menyimpan nilai keterampilan: ' + (err?.message || 'Terjadi kesalahan'));
+      setFormErrorMsg('Gagal menyimpan nilai keterampilan: ' + (err?.message || 'Terjadi kesalahan'));
     } finally {
       setIsSaving(false);
     }
@@ -747,9 +977,25 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
         </div>
       )}
 
+      {formErrorMsg && (
+        <div className="flex items-center justify-between gap-2.5 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs font-semibold text-rose-800 dark:text-rose-300">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+            <span>{formErrorMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFormErrorMsg(null)}
+            className="text-rose-500 hover:text-rose-700 p-0.5 rounded cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* --- LANGKAH 1: PARAMETER & PENETAPAN INDIKATOR --- */}
       <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-3.5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
               Langkah 1
@@ -758,19 +1004,50 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
               Parameter Pembelajaran & Indikator Penilaian
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={handleAddIndicator}
-            className="text-xs text-blue-600 dark:text-blue-400 font-semibold hover:underline inline-flex items-center gap-1 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Tambah Indikator
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingContainerTp(selectedTp);
+                setIsTpContainerOpen((prev) => !prev);
+                setTpTemplateNotice(null);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                isTpContainerOpen
+                  ? 'bg-indigo-600 text-white border-indigo-700 shadow-xs'
+                  : 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60'
+              }`}
+            >
+              <FolderCog className="w-3.5 h-3.5" />
+              <span>Wadah Indikator per TP</span>
+              <span
+                className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${
+                  isTpContainerOpen
+                    ? 'bg-white/20 text-white'
+                    : 'bg-indigo-100 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-200'
+                }`}
+              >
+                {configuredTpCount}/5
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingContainerTp(selectedTp);
+                setIsTpContainerOpen(true);
+                setTpTemplateNotice(null);
+              }}
+              className="text-xs text-blue-600 dark:text-blue-400 font-semibold hover:underline inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Tambah Indikator
+            </button>
+          </div>
         </div>
 
         {/* TP 1 - TP 5 Quick Selector */}
         <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
               Pilih Tujuan Pembelajaran (TP):
             </span>
@@ -783,6 +1060,8 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
               const isActive = selectedTp === tp;
               const savedInfo = tpSavedCounts[tp];
               const hasSaved = savedInfo && savedInfo.count > 0;
+              const resolvedTp = resolveIndicatorsForTp(tp, tpTemplateStore, semesterKey);
+              const indCount = resolvedTp.indicators.length;
               return (
                 <button
                   key={tp}
@@ -790,8 +1069,8 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
                   onClick={() => handleSelectTp(tp)}
                   title={
                     hasSaved
-                      ? `TP ${tp} sudah tersimpan (${savedInfo.topic || 'Materi tersimpan'})`
-                      : `Pilih TP ${tp}`
+                      ? `TP ${tp} (${indCount} indikator · ${savedInfo.topic || 'Materi tersimpan'})`
+                      : `Pilih TP ${tp} (${indCount} indikator siap)`
                   }
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
                     isActive
@@ -802,6 +1081,15 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
                   }`}
                 >
                   <span>TP {tp}</span>
+                  <span
+                    className={`text-[10px] font-mono px-1 rounded ${
+                      isActive
+                        ? 'bg-white/20 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {indCount}
+                  </span>
                   {hasSaved && (
                     <Check
                       className={`w-3.5 h-3.5 ${
@@ -815,8 +1103,234 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
           </div>
         </div>
 
+        {/* WADAH PENGATURAN INDIKATOR PER TP (SIAP SEBELUM PENILAIAN) */}
+        {isTpContainerOpen && (
+          <div className="p-4 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/25 border border-indigo-200 dark:border-indigo-800/80 space-y-3.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-200/80 dark:border-indigo-800/60 pb-2.5">
+              <div>
+                <h4 className="text-xs font-bold text-indigo-950 dark:text-indigo-200 flex items-center gap-1.5">
+                  <FolderCog className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  Wadah Indikator Penilaian per TP (Semester {settings.semester})
+                </h4>
+                <p className="text-[11px] text-indigo-800/80 dark:text-indigo-300/80 mt-0.5">
+                  Isi indikator masing-masing TP sebelum mengajar. Saat tombol <strong>TP 1–5</strong> diklik, seluruh indikatornya langsung otomatis termuat.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTpContainerOpen(false)}
+                className="self-start sm:self-auto px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold hover:bg-indigo-100/60 cursor-pointer"
+              >
+                Tutup Wadah
+              </button>
+            </div>
+
+            {/* Tabs TP 1 - TP 5 inside Wadah */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {TP_OPTIONS.map((tp) => {
+                const isTabActive = editingContainerTp === tp;
+                const tplState = resolveIndicatorsForTp(tp, tpTemplateStore, semesterKey);
+                const isSavedCustom = Boolean(tpTemplateStore[semesterKey]?.[tp]);
+                return (
+                  <button
+                    key={tp}
+                    type="button"
+                    onClick={() => {
+                      setEditingContainerTp(tp);
+                      setTpTemplateNotice(null);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                      isTabActive
+                        ? 'bg-indigo-600 text-white border-indigo-700 shadow-xs'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-indigo-200/80 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span>TP {tp}</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${
+                        isTabActive
+                          ? 'bg-white/20 text-white'
+                          : isSavedCustom
+                          ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                      }`}
+                    >
+                      {tplState.indicators.length}
+                    </span>
+                  </button>
+                );
+              })}
+
+              {editingContainerTp !== selectedTp && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectTp(editingContainerTp)}
+                  className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold cursor-pointer shadow-2xs"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  Gunakan TP {editingContainerTp} untuk Menilai
+                </button>
+              )}
+            </div>
+
+            {/* Optional Default Materi for this TP */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-semibold text-indigo-900 dark:text-indigo-200 mb-1">
+                  Materi Default untuk TP {editingContainerTp}
+                </label>
+                <select
+                  value={
+                    containerResolved.topic ||
+                    semesterMaterials[(editingContainerTp - 1) % semesterMaterials.length] ||
+                    ''
+                  }
+                  onChange={(e) => {
+                    updateTpTemplate(editingContainerTp, { topic: e.target.value });
+                    setTpTemplateNotice(
+                      `Materi default TP ${editingContainerTp} diset ke "${e.target.value}".`
+                    );
+                  }}
+                  className="w-full text-xs px-2.5 py-1.5 border border-indigo-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-medium"
+                >
+                  {containerResolved.topic &&
+                    !semesterMaterials.includes(containerResolved.topic) && (
+                      <option value={containerResolved.topic}>{containerResolved.topic}</option>
+                    )}
+                  {semesterMaterials.map((mat) => (
+                    <option key={mat} value={mat}>
+                      {mat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-end gap-2">
+                <button
+                  type="button"
+                  onClick={handleContainerResetDefaults}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 text-slate-700 dark:text-slate-300 text-[11px] font-semibold cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Isi 4 Indikator Standar
+                </button>
+              </div>
+            </div>
+
+            {/* Editable Indicator Rows in Wadah */}
+            <div className="space-y-1.5">
+              {containerResolved.indicators.length === 0 ? (
+                <div className="p-3 rounded-lg bg-white/80 dark:bg-slate-900/60 border border-dashed border-indigo-300 dark:border-indigo-700 text-center text-xs text-slate-500 dark:text-slate-400">
+                  Belum ada indikator pada wadah TP {editingContainerTp}. Tambahkan indikator baru di bawah.
+                </div>
+              ) : (
+                containerResolved.indicators.map((ind, idx) => (
+                  <div
+                    key={idx}
+                    className="flex flex-wrap sm:flex-nowrap items-center gap-2 p-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200/80 dark:border-slate-700"
+                  >
+                    <span className="w-5 h-5 rounded-md bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <input
+                      type="text"
+                      value={ind.name}
+                      onChange={(e) =>
+                        handleContainerUpdateIndicator(idx, { name: e.target.value })
+                      }
+                      placeholder={`Nama indikator ${idx + 1} untuk TP ${editingContainerTp}`}
+                      className="flex-1 min-w-[180px] text-xs px-2.5 py-1 border border-slate-200 dark:border-slate-700 rounded-md bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium focus:ring-1 focus:ring-indigo-500"
+                    />
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[10px] font-semibold text-slate-500">Min</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={ind.minScore}
+                        onChange={(e) => {
+                          const v = parseInt(e.target.value, 10);
+                          if (!Number.isNaN(v)) handleContainerUpdateIndicator(idx, { minScore: v });
+                        }}
+                        className="w-13 text-xs px-1.5 py-1 border border-slate-200 dark:border-slate-700 rounded bg-slate-50 dark:bg-slate-800 text-center font-mono font-bold"
+                      />
+                      <span className="text-[10px] font-semibold text-slate-500">Max</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={ind.maxScore}
+                        onChange={(e) => {
+                          const v = parseInt(e.target.value, 10);
+                          if (!Number.isNaN(v)) handleContainerUpdateIndicator(idx, { maxScore: v });
+                        }}
+                        className="w-13 text-xs px-1.5 py-1 border border-slate-200 dark:border-slate-700 rounded bg-slate-50 dark:bg-slate-800 text-center font-mono font-bold"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleContainerDeleteIndicator(idx)}
+                        className="p-1 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                        title="Hapus indikator dari wadah TP ini"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Inline Add Indicator Form into Wadah */}
+            <form
+              onSubmit={handleContainerAddIndicator}
+              className="flex flex-wrap sm:flex-nowrap items-center gap-2 pt-1"
+            >
+              <input
+                type="text"
+                value={newContainerIndName}
+                onChange={(e) => setNewContainerIndName(e.target.value)}
+                placeholder={`Ketik indikator baru untuk TP ${editingContainerTp} (misal: Passing Bawah)...`}
+                className="flex-1 min-w-[200px] text-xs px-3 py-2 border border-indigo-300 dark:border-indigo-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500"
+              />
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-[10px] font-semibold text-indigo-900 dark:text-indigo-200">Min</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={newContainerMin}
+                  onChange={(e) => setNewContainerMin(e.target.value)}
+                  className="w-14 text-xs px-1.5 py-1.5 border border-indigo-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-center font-mono font-bold"
+                />
+                <span className="text-[10px] font-semibold text-indigo-900 dark:text-indigo-200">Max</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={newContainerMax}
+                  onChange={(e) => setNewContainerMax(e.target.value)}
+                  className="w-14 text-xs px-1.5 py-1.5 border border-indigo-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-center font-mono font-bold"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer shadow-2xs shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Tambah ke TP {editingContainerTp}
+                </button>
+              </div>
+            </form>
+
+            {tpTemplateNotice && (
+              <div className="flex items-center gap-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-1.5 rounded-lg">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>{tpTemplateNotice}</span>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Form Inputs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Kelas</label>
             <select
@@ -849,7 +1363,10 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Bentuk Praktik</label>
             <select
               value={practiceType}
-              onChange={(e) => setPracticeType(e.target.value)}
+              onChange={(e) => {
+                setPracticeType(e.target.value);
+                updateTpTemplate(selectedTp, { practiceType: e.target.value }, false);
+              }}
               className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
             >
               {practiceTypes.map((t) => (
@@ -866,7 +1383,10 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
             </label>
             <select
               value={topic}
-              onChange={(e) => setTopic(e.target.value)}
+              onChange={(e) => {
+                setTopic(e.target.value);
+                updateTpTemplate(selectedTp, { topic: e.target.value }, false);
+              }}
               className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 font-medium"
             >
               {!semesterMaterials.includes(topic) && topic && (
@@ -890,34 +1410,6 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nilai Min (Global)</label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={paramMinText}
-              onChange={(e) => handleParamMinChange(e.target.value)}
-              onBlur={() => setParamMinText(String(paramMinScore))}
-              className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
-              placeholder="80"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nilai Max (Global)</label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={paramMaxText}
-              onChange={(e) => handleParamMaxChange(e.target.value)}
-              onBlur={() => setParamMaxText(String(paramMaxScore))}
-              className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
-              placeholder="88"
-            />
-          </div>
-
           <div className="flex flex-col justify-end">
             <div className="px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/70 text-[11px] text-blue-800 dark:text-blue-200 flex items-center justify-between gap-2">
               <span className="font-semibold">Tombol Nilai:</span>
@@ -925,67 +1417,6 @@ export const SkillAssessmentView: React.FC<SkillAssessmentViewProps> = ({
                 {paramMinScore}–{Math.max(paramMinScore, paramMaxScore)} ({Math.max(1, Math.max(paramMinScore, paramMaxScore) - paramMinScore + 1)})
               </span>
             </div>
-          </div>
-        </div>
-
-        {/* Indicators List with Per-Indicator Min-Max Controls */}
-        <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-              Indikator yang dinilai ({indicators.length} kriteria) — atur Min & Max tiap indikator bila berbeda:
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {indicators.map((ind, i) => {
-              const range = getIndicatorRange(ind);
-              return (
-                <div
-                  key={i}
-                  className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 text-xs border border-slate-200 dark:border-slate-700 shadow-2xs"
-                >
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <span className="w-5 h-5 rounded-md bg-blue-600 text-white font-bold text-[11px] flex items-center justify-center shrink-0">
-                      {i + 1}
-                    </span>
-                    <span className="font-medium truncate" title={ind.name}>
-                      {ind.name}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <label className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Min</label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={ind.minScore}
-                      onChange={(e) => handleIndicatorRangeChange(i, 'minScore', e.target.value)}
-                      className="w-14 text-xs px-1.5 py-1 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono font-bold text-center"
-                    />
-                    <label className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Max</label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={ind.maxScore}
-                      onChange={(e) => handleIndicatorRangeChange(i, 'maxScore', e.target.value)}
-                      className="w-14 text-xs px-1.5 py-1 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono font-bold text-center"
-                    />
-                    <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 hidden sm:inline">
-                      ({range.length})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveIndicator(i)}
-                      className="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 p-1 rounded cursor-pointer transition-colors"
-                      title="Hapus indikator ini"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </div>
       </div>

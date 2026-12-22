@@ -148,3 +148,48 @@
     display: none !important;
   }
 }
+
+/* Official Report Typography: Times New Roman 12pt */
+.report-document-tnr,
+.report-document-tnr * {
+  font-family: "Times New Roman", Times, Georgia, serif !important;
+}
+
+.report-document-tnr {
+  font-size: 12pt;
+  line-height: 1.4;
+}
+
+.report-document-tnr .font-mono,
+.report-document-tnr .tabular-nums {
+  font-family: "Times New Roman", Times, Georgia, serif !important;
+}
+
+@media print {
+  @page cover_page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  .report-cover-uploaded {
+    page: cover_page !important;
+    width: 210mm !important;
+    height: 296mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  .report-document-tnr,
+  .report-document-tnr * {
+    font-family: "Times New Roman", Times, Georgia, serif !important;
+  }
+  .report-document-tnr {
+    font-size: 12pt !important;
+    line-height: 1.35 !important;
+  }
+}

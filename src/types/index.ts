@@ -119,6 +119,20 @@ export interface SkillAssessmentIndicator {
   maxScore?: number;
 }
 
+export interface SkillTpIndicatorItem {
+  name: string;
+  weight: number;
+  minScore: number;
+  maxScore: number;
+}
+
+export interface SkillTpTemplate {
+  tpNumber: number; // 1 to 5
+  topic?: string;
+  practiceType?: string;
+  indicators: SkillTpIndicatorItem[];
+}
+
 export interface SkillAssessment {
   id: string;
   date: string;
@@ -217,6 +231,7 @@ export type NavigationMenu =
   | 'absensi'
   | 'jurnal'
   | 'nilai_pengetahuan'
+  | 'nilai_proses'
   | 'nilai_sts_sas'
   | 'nilai_keterampilan'
   | 'nilai_sikap'
@@ -225,6 +240,11 @@ export type NavigationMenu =
   | 'rekap_absensi'
   | 'rekap_jurnal'
   | 'rekap_nilai'
+  | 'laporan_perencanaan'
   | 'laporan_pelaksanaan'
   | 'laporan_penilaian'
+  | 'laporan_guru_wali'
+  | 'laporan_wali_kelas'
+  | 'laporan_ekstrakurikuler'
+  | 'laporan_pengembangan_diri'
   | 'pengaturan';

@@ -20,6 +20,11 @@ import {
   School,
   Building2,
   X,
+  ListChecks,
+  ClipboardList,
+  ShieldCheck,
+  Trophy,
+  Sparkles,
 } from 'lucide-react';
 import { NavigationMenu, AppSettings } from '../../types';
 
@@ -124,26 +129,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
       iconColor: 'text-amber-400',
       items: [
         {
+          id: 'nilai_proses',
+          label: 'Proses',
+          icon: ListChecks,
+          iconColor: 'text-emerald-300',
+        },
+        {
+          id: 'nilai_keterampilan',
+          label: 'Keterampilan',
+          icon: Award,
+          iconColor: 'text-orange-400',
+        },
+        {
           id: 'nilai_pengetahuan',
-          label: 'Penilaian Pengetahuan',
+          label: 'Pengetahuan',
           icon: GraduationCap,
           iconColor: 'text-amber-300',
         },
         {
           id: 'nilai_sts_sas',
-          label: 'Penilaian STS & SAS',
+          label: 'STS & SAS',
           icon: FileSpreadsheet,
           iconColor: 'text-cyan-300',
         },
         {
-          id: 'nilai_keterampilan',
-          label: 'Penilaian Keterampilan',
-          icon: Award,
-          iconColor: 'text-orange-400',
-        },
-        {
           id: 'nilai_sikap',
-          label: 'Penilaian Sikap',
+          label: 'Sikap',
           icon: HeartHandshake,
           iconColor: 'text-rose-300',
         },
@@ -182,16 +193,46 @@ export const Sidebar: React.FC<SidebarProps> = ({
       iconColor: 'text-amber-400',
       items: [
         {
+          id: 'laporan_perencanaan',
+          label: 'Perencanaan',
+          icon: ClipboardList,
+          iconColor: 'text-indigo-300',
+        },
+        {
           id: 'laporan_pelaksanaan',
-          label: 'Laporan Pelaksanaan Pembelajaran',
+          label: 'Pelaksanaan',
           icon: FileText,
           iconColor: 'text-sky-300',
         },
         {
           id: 'laporan_penilaian',
-          label: 'Laporan Penilaian',
+          label: 'Penilaian',
           icon: Award,
           iconColor: 'text-emerald-300',
+        },
+        {
+          id: 'laporan_guru_wali',
+          label: 'Guru Wali',
+          icon: UserCheck,
+          iconColor: 'text-teal-300',
+        },
+        {
+          id: 'laporan_wali_kelas',
+          label: 'Wali Kelas',
+          icon: ShieldCheck,
+          iconColor: 'text-cyan-300',
+        },
+        {
+          id: 'laporan_ekstrakurikuler',
+          label: 'Ekstrakurikuler',
+          icon: Trophy,
+          iconColor: 'text-amber-300',
+        },
+        {
+          id: 'laporan_pengembangan_diri',
+          label: 'Pengembangan Diri',
+          icon: Sparkles,
+          iconColor: 'text-pink-300',
         },
       ],
     },

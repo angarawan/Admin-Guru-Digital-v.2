@@ -12,7 +12,9 @@ import {
 } from '../../types';
 import { normalizeClassKey } from '../../services/storage';
 import { SchoolKopHeader } from '../ui/SchoolKopHeader';
-import { formatPersonName } from '../../utils/formatPersonName';
+import { OfficialSignatureBlock } from '../ui/OfficialSignatureBlock';
+import { formatSchoolName } from '../../utils/formatPersonName';
+import { formatDateDmy, normalizeIsoDate } from '../../utils/dateFormat';
 
 interface AttendanceRecapViewProps {
   students: Student[];
@@ -38,13 +40,6 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
       setSelectedClassId(classes[0].id);
     }
   }, [classes, selectedClassId]);
-
-  // Default date range: all dates in selected academic year & semester (user can narrow with inputs)
-  const formattedToday = new Date().toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
 
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -79,7 +74,8 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
           normalizeClassKey(a.classId) === normalizeClassKey(activeClass.name) ||
           normalizeClassKey(a.classId) === normalizeClassKey(activeClass.id)
         ));
-      const matchDate = (!startDate || a.date >= startDate) && (!endDate || a.date <= endDate);
+      const isoDate = normalizeIsoDate(a.date);
+      const matchDate = (!startDate || isoDate >= startDate) && (!endDate || isoDate <= endDate);
       const matchYear = !academicYear || a.academicYear === academicYear;
       const matchSem = !semester || a.semester === semester;
       return matchClass && matchDate && matchYear && matchSem;
@@ -90,21 +86,11 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
   const uniqueDates = useMemo(() => {
     const dateSet = new Set<string>();
     filteredAttendance.forEach((r) => {
-      if (r.date) dateSet.add(r.date);
+      const iso = normalizeIsoDate(r.date);
+      if (iso) dateSet.add(iso);
     });
     return Array.from(dateSet).sort((a, b) => a.localeCompare(b));
   }, [filteredAttendance]);
-
-  const formatDateStacked = (dateStr: string) => {
-    const parts = dateStr.split('-');
-    if (parts.length === 3) {
-      return {
-        dayMonth: `${parts[2]}/${parts[1]}`,
-        year: parts[0],
-      };
-    }
-    return { dayMonth: dateStr, year: '' };
-  };
 
   // Aggregate attendance per student including per-date map and weighted score
   // Rumus nilai kehadiran: [(H×1,00) + (S×0,90) + (I×0,80) + (A×0,00)] / Total Pertemuan × 100
@@ -115,7 +101,7 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
       const byDate: Record<string, string> = {};
 
       uniqueDates.forEach((d) => {
-        const dayRecords = records.filter((r) => r.date === d);
+        const dayRecords = records.filter((r) => normalizeIsoDate(r.date) === d);
         if (dayRecords.length > 0) {
           const uniqueStatuses = Array.from(new Set(dayRecords.map((r) => r.status)));
           byDate[d] = uniqueStatuses.join('/');
@@ -164,17 +150,16 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
       sumTotal += st.total;
     });
 
-    const perDateTotals: Record<string, { present: number; marked: number; detail: string }> = {};
+    const perDateTotals: Record<string, { present: number; detail: string }> = {};
     uniqueDates.forEach((d) => {
-      const dayRecs = filteredAttendance.filter((r) => r.date === d);
+      const dayRecs = filteredAttendance.filter((r) => normalizeIsoDate(r.date) === d);
       const dH = dayRecs.filter((r) => r.status === 'H').length;
       const dT = dayRecs.filter((r) => r.status === 'T').length;
       const dS = dayRecs.filter((r) => r.status === 'S').length;
       const dI = dayRecs.filter((r) => r.status === 'I').length;
       const dA = dayRecs.filter((r) => r.status === 'A').length;
       perDateTotals[d] = {
-        present: dH + dT,
-        marked: dayRecs.length,
+        present: dH,
         detail: `H:${dH} S:${dS} I:${dI} A:${dA} T:${dT}`,
       };
     });
@@ -190,7 +175,7 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
     const headers = [
       'No',
       'Nama Murid',
-      ...uniqueDates.map((d) => d),
+      ...uniqueDates.map((d) => formatDateDmy(d)),
       'Hadir (H)',
       'Sakit (S)',
       'Izin (I)',
@@ -367,12 +352,12 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
               <tr>
                 <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Nama Sekolah</td>
                 <td className="py-0.5 pr-2 font-semibold">:</td>
-                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{settings.schoolName || '-'}</td>
+                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{formatSchoolName(settings.schoolName, '-')}</td>
               </tr>
               <tr>
                 <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Mata Pelajaran</td>
                 <td className="py-0.5 pr-2 font-semibold">:</td>
-                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{settings.subject || '-'}</td>
+                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{settings.subject || 'PJOK'}</td>
               </tr>
               <tr>
                 <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Kelas</td>
@@ -416,58 +401,56 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
                 </th>
                 <th
                   colSpan={Math.max(1, uniqueDates.length)}
-                  className="py-1.5 px-1.5 print:px-1 print:py-0.5 text-center border-r border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/80"
+                  className="py-1 px-1 print:px-0.5 print:py-0.5 text-center border-r border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/80 whitespace-normal leading-tight print:text-[6.5px]"
                 >
-                  Kehadiran Per Tanggal ({uniqueDates.length} Pertemuan)
+                  {uniqueDates.length <= 1
+                    ? 'Tgl'
+                    : uniqueDates.length <= 4
+                    ? `Pertemuan (${uniqueDates.length})`
+                    : `Kehadiran Per Tanggal (${uniqueDates.length} Pertemuan)`}
                 </th>
-                <th colSpan={7} className="py-1.5 px-1.5 print:px-1 print:py-0.5 text-center bg-blue-50/60 dark:bg-blue-950/30 whitespace-nowrap">
+                <th colSpan={7} className="py-1 px-1 print:px-0.5 print:py-0.5 text-center bg-blue-50/60 dark:bg-blue-950/30 whitespace-nowrap print:text-[6.5px]">
                   Jumlah Keseluruhan
                 </th>
               </tr>
               <tr>
                 {uniqueDates.length > 0 ? (
-                  uniqueDates.map((d) => {
-                    const { dayMonth, year } = formatDateStacked(d);
-                    return (
-                      <th
-                        key={d}
-                        title={`Tanggal: ${d}`}
-                        className="py-1 px-0.5 print:px-[2px] print:py-0.5 text-center w-8 print:w-[21px] font-mono text-[9px] print:text-[6.5px] leading-[1.05] border-r border-slate-200 dark:border-slate-700 whitespace-nowrap"
-                      >
-                        <div className="block">{dayMonth}</div>
-                        {year && (
-                          <div className="block text-[8px] print:text-[5.5px] font-normal text-slate-500 dark:text-slate-400">
-                            {year}
-                          </div>
-                        )}
-                      </th>
-                    );
-                  })
+                  uniqueDates.map((d) => (
+                    <th
+                      key={d}
+                      title={`Tanggal: ${formatDateDmy(d)}`}
+                      className="py-1 px-0.5 print:px-[1px] print:py-1 text-center w-6 print:w-[17px] border-r border-slate-200 dark:border-slate-700 align-middle"
+                    >
+                      <div className="inline-block [writing-mode:vertical-rl] rotate-180 whitespace-nowrap leading-none font-mono text-[8.5px] print:text-[6.5px] font-semibold">
+                        {formatDateDmy(d)}
+                      </div>
+                    </th>
+                  ))
                 ) : (
-                  <th className="py-1.5 px-3 text-center text-[10px] font-normal text-slate-400 border-r border-slate-200 dark:border-slate-700">
-                    Belum ada catatan tanggal
+                  <th className="py-1.5 px-2 text-center text-[10px] font-normal text-slate-400 border-r border-slate-200 dark:border-slate-700">
+                    -
                   </th>
                 )}
-                <th className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-7 print:w-[19px] border-r border-slate-200 dark:border-slate-700 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300">
+                <th className="py-1 px-0.5 print:px-[1px] print:py-0.5 text-center w-6 print:w-[17px] border-r border-slate-200 dark:border-slate-700 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300">
                   H
                 </th>
-                <th className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-7 print:w-[19px] border-r border-slate-200 dark:border-slate-700 bg-blue-50/60 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300">
+                <th className="py-1 px-0.5 print:px-[1px] print:py-0.5 text-center w-6 print:w-[17px] border-r border-slate-200 dark:border-slate-700 bg-blue-50/60 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300">
                   S
                 </th>
-                <th className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-7 print:w-[19px] border-r border-slate-200 dark:border-slate-700 bg-amber-50/60 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300">
+                <th className="py-1 px-0.5 print:px-[1px] print:py-0.5 text-center w-6 print:w-[17px] border-r border-slate-200 dark:border-slate-700 bg-amber-50/60 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300">
                   I
                 </th>
-                <th className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-7 print:w-[19px] border-r border-slate-200 dark:border-slate-700 bg-rose-50/60 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300">
+                <th className="py-1 px-0.5 print:px-[1px] print:py-0.5 text-center w-6 print:w-[17px] border-r border-slate-200 dark:border-slate-700 bg-rose-50/60 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300">
                   A
                 </th>
-                <th className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-7 print:w-[19px] border-r border-slate-200 dark:border-slate-700 bg-purple-50/60 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300">
+                <th className="py-1 px-0.5 print:px-[1px] print:py-0.5 text-center w-6 print:w-[17px] border-r border-slate-200 dark:border-slate-700 bg-purple-50/60 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300">
                   T
                 </th>
-                <th className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-10 print:w-[26px] border-r border-slate-200 dark:border-slate-700 leading-tight">
+                <th className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-9 print:w-[24px] border-r border-slate-200 dark:border-slate-700 leading-tight">
                   Total
                 </th>
                 <th
-                  className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-14 print:w-[34px] leading-tight"
+                  className="py-1 px-1 print:px-[2px] print:py-0.5 text-center w-12 print:w-[32px] leading-tight"
                   title="[(H×1,00)+(S×0,90)+(I×0,80)+(A×0,00)] / Total × 100"
                 >
                   <span className="print:block">Nilai</span>
@@ -566,10 +549,10 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
                       return (
                         <td
                           key={d}
-                          title={`${d}: ${info?.detail || '-'}`}
-                          className="py-1.5 px-0.5 print:py-0.5 print:px-[1px] text-center font-mono text-[9px] print:text-[6px] print:tracking-tighter text-slate-700 dark:text-slate-200 border-r border-slate-200 dark:border-slate-700 tabular-nums whitespace-nowrap"
+                          title={`${formatDateDmy(d)}: ${info?.detail || '-'}`}
+                          className="py-1.5 px-0.5 print:py-0.5 print:px-[1px] text-center font-mono text-[9px] print:text-[7px] text-slate-700 dark:text-slate-200 border-r border-slate-200 dark:border-slate-700 tabular-nums"
                         >
-                          {info ? `${info.present}/${info.marked}` : '-'}
+                          {info ? info.present : '-'}
                         </td>
                       );
                     })
@@ -653,31 +636,7 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
         </div>
 
         {/* Printable Teacher Signature Area */}
-        <div className="pt-8 border-t border-slate-200 dark:border-slate-800 flex justify-between gap-6 text-xs text-slate-800 dark:text-slate-200">
-          <div className="text-left min-w-[200px]">
-            <p className="text-slate-500 dark:text-slate-400">Mengetahui,</p>
-            <p className="font-semibold text-slate-800 dark:text-slate-200">Kepala Sekolah</p>
-            <div className="h-16" />
-            <p className="font-bold underline text-slate-900 dark:text-white">
-              {formatPersonName(settings.principalName, 'Nama Kepala Sekolah')}
-            </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-              {settings.principalNip ? `NIP. ${settings.principalNip}` : 'NIP. .....................'}
-            </p>
-          </div>
-
-          <div className="text-left min-w-[220px]">
-            <p className="text-slate-500 dark:text-slate-400">Tejakula, {formattedToday}</p>
-            <p className="font-semibold text-slate-800 dark:text-slate-200">Guru Pengajar / Wali Kelas</p>
-            <div className="h-16" />
-            <p className="font-bold underline text-slate-900 dark:text-white">
-              {formatPersonName(settings.teacherName, 'Guru Pengajar')}
-            </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-              NIP. {settings.teacherNip || '.....................'}
-            </p>
-          </div>
-        </div>
+        <OfficialSignatureBlock settings={settings} />
       </div>
     </div>
   );

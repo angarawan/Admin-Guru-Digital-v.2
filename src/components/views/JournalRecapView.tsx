@@ -11,7 +11,9 @@ import {
   AppSettings,
 } from '../../types';
 import { SchoolKopHeader } from '../ui/SchoolKopHeader';
-import { formatPersonName } from '../../utils/formatPersonName';
+import { OfficialSignatureBlock } from '../ui/OfficialSignatureBlock';
+import { formatSchoolName, formatSubjectTitle } from '../../utils/formatPersonName';
+import { formatDateDmy, normalizeIsoDate } from '../../utils/dateFormat';
 
 interface JournalRecapViewProps {
   journals: TeachingJournal[];
@@ -53,13 +55,14 @@ export const JournalRecapView: React.FC<JournalRecapViewProps> = ({
       const matchSem = !semester || j.semester === semester;
 
       let matchMonth = true;
+      const isoDate = normalizeIsoDate(j.date);
       if (selectedMonth !== 'all') {
-        const monthIndex = new Date(j.date).getMonth() + 1;
+        const monthIndex = new Date(isoDate).getMonth() + 1;
         matchMonth = String(monthIndex) === selectedMonth;
       }
 
       return matchClass && matchYear && matchSem && matchMonth;
-    }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    }).sort((a, b) => new Date(normalizeIsoDate(a.date)).getTime() - new Date(normalizeIsoDate(b.date)).getTime());
   }, [journals, selectedClassId, academicYear, semester, selectedMonth]);
 
   const activeClass = classes.find((c) => c.id === selectedClassId);
@@ -84,11 +87,11 @@ export const JournalRecapView: React.FC<JournalRecapViewProps> = ({
       ? `Awal s.d Sekarang (${filteredJournals.length} Pertemuan)`
       : `Bulan ${MONTH_NAMES[selectedMonth] || selectedMonth} (${filteredJournals.length} Pertemuan)`;
 
-  const formattedToday = new Date().toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  const schoolDisplay = formatSchoolName(settings.schoolName, '-');
+  const subjectDisplay =
+    !settings.subject || settings.subject.trim().toUpperCase() === 'PJOK'
+      ? 'PJOK'
+      : formatSubjectTitle(settings.subject, 'PJOK');
 
   // CSV Export
   const handleExportCsv = () => {
@@ -108,7 +111,7 @@ export const JournalRecapView: React.FC<JournalRecapViewProps> = ({
       const clsName = getJournalClassNames(jr);
       return [
         idx + 1,
-        `"${jr.day}, ${jr.date}"`,
+        `"${jr.day}, ${formatDateDmy(jr.date)}"`,
         `"${clsName}"`,
         `"Jam ${jr.periodStart}-${jr.periodEnd}"`,
         `"${jr.topic.replace(/"/g, '""')}"`,
@@ -265,12 +268,12 @@ export const JournalRecapView: React.FC<JournalRecapViewProps> = ({
               <tr>
                 <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Nama Sekolah</td>
                 <td className="py-0.5 pr-2 font-semibold">:</td>
-                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{settings.schoolName || '-'}</td>
+                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{schoolDisplay}</td>
               </tr>
               <tr>
                 <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Mata Pelajaran</td>
                 <td className="py-0.5 pr-2 font-semibold">:</td>
-                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{settings.subject || '-'}</td>
+                <td className="py-0.5 font-bold text-slate-900 dark:text-white">{subjectDisplay}</td>
               </tr>
               <tr>
                 <td className="py-0.5 pr-3 font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">Kelas</td>
@@ -322,7 +325,7 @@ export const JournalRecapView: React.FC<JournalRecapViewProps> = ({
                       </td>
                       <td className="py-2.5 px-3 font-mono text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700">
                         <div className="font-semibold text-slate-900 dark:text-white">{jr.day}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">{jr.date}</div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">{formatDateDmy(jr.date)}</div>
                       </td>
                       <td className="py-2.5 px-3 font-bold text-blue-900 dark:text-blue-300 border-r border-slate-200 dark:border-slate-700">
                         {getJournalClassNames(jr)}
@@ -375,31 +378,7 @@ export const JournalRecapView: React.FC<JournalRecapViewProps> = ({
         </div>
 
         {/* Printable Teacher Signature Area */}
-        <div className="pt-8 border-t border-slate-200 dark:border-slate-800 flex justify-between gap-6 text-xs text-slate-800 dark:text-slate-200">
-          <div className="text-left min-w-[200px]">
-            <p className="text-slate-500 dark:text-slate-400">Mengetahui,</p>
-            <p className="font-semibold text-slate-800 dark:text-slate-200">Kepala Sekolah</p>
-            <div className="h-16" />
-            <p className="font-bold underline text-slate-900 dark:text-white">
-              {formatPersonName(settings.principalName, 'Nama Kepala Sekolah')}
-            </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-              {settings.principalNip ? `NIP. ${settings.principalNip}` : 'NIP. .....................'}
-            </p>
-          </div>
-
-          <div className="text-left min-w-[220px]">
-            <p className="text-slate-500 dark:text-slate-400">Tejakula, {formattedToday}</p>
-            <p className="font-semibold text-slate-800 dark:text-slate-200">Guru Pengajar</p>
-            <div className="h-16" />
-            <p className="font-bold underline text-slate-900 dark:text-white">
-              {formatPersonName(settings.teacherName, 'Guru Pengajar')}
-            </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-              NIP. {settings.teacherNip || '.....................'}
-            </p>
-          </div>
-        </div>
+        <OfficialSignatureBlock settings={settings} />
       </div>
     </div>
   );

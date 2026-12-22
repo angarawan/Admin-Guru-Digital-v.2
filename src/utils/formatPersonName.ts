@@ -140,6 +140,47 @@ const KNOWN_DEGREE_SEGMENTS: Record<string, string> = {
   apt: 'Apt',
 };
 
+const PRESERVE_ACRONYMS = new Set([
+  'SMA',
+  'SMAN',
+  'SMK',
+  'SMKN',
+  'SMP',
+  'SMPN',
+  'SD',
+  'SDN',
+  'SLB',
+  'MA',
+  'MAN',
+  'MTS',
+  'MI',
+  'TK',
+  'PAUD',
+  'PJOK',
+  'IPA',
+  'IPS',
+  'PKN',
+  'PPKN',
+  'TIK',
+  'PAI',
+  'BK',
+  'SBK',
+  'KKTP',
+  'STS',
+  'SAS',
+  'II',
+  'III',
+  'IV',
+  'VI',
+  'VII',
+  'VIII',
+  'IX',
+  'XI',
+  'XII',
+]);
+
+const LOWERCASE_CONNECTORS = new Set(['dan', 'atau', 'di', 'ke', 'dari', 'yang', 'serta']);
+
 function toTitleCaseWord(word: string): string {
   if (!word) return '';
   return word
@@ -225,4 +266,70 @@ export function formatPersonName(rawName: string | undefined | null, fallback = 
   });
 
   return formattedSegments.join(', ');
+}
+
+function formatTextWithAcronyms(raw: string): string {
+  return raw
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word, idx) => {
+      const m = word.match(/^([("']*)([A-Za-z0-9-]+)([)"',.:;]*)$/);
+      if (!m) return toTitleCaseWord(word);
+      const [, prefix, core, suffix] = m;
+      const upper = core.toUpperCase();
+      const lower = core.toLowerCase();
+      if (PRESERVE_ACRONYMS.has(upper)) {
+        const canonical = upper === 'MTS' ? 'MTs' : upper === 'PPKN' ? 'PPKn' : upper;
+        return `${prefix}${canonical}${suffix}`;
+      }
+      if (idx > 0 && LOWERCASE_CONNECTORS.has(lower)) {
+        return `${prefix}${lower}${suffix}`;
+      }
+      return `${prefix}${toTitleCaseWord(core)}${suffix}`;
+    })
+    .join(' ');
+}
+
+/**
+ * Formats school names cleanly (e.g., "SMA NEGERI 1 TEJAKULA" -> "SMA Negeri 1 Tejakula").
+ */
+export function formatSchoolName(rawSchool: string | undefined | null, fallback = 'SMA Negeri 1 Tejakula'): string {
+  const trimmed = (rawSchool || '').trim();
+  if (!trimmed) return fallback;
+  return formatTextWithAcronyms(trimmed);
+}
+
+/**
+ * Formats subject names cleanly (e.g., "PJOK" -> "Pendidikan Jasmani, Olahraga dan Kesehatan",
+ * preserving acronyms like PJOK while keeping words in Title Case).
+ */
+export function formatSubjectTitle(
+  rawSubject: string | undefined | null,
+  fallback = 'Pendidikan Jasmani, Olahraga dan Kesehatan'
+): string {
+  const trimmed = (rawSubject || '').trim();
+  if (!trimmed) return fallback;
+  if (trimmed.toUpperCase() === 'PJOK') {
+    return 'Pendidikan Jasmani, Olahraga dan Kesehatan';
+  }
+  return formatTextWithAcronyms(trimmed);
+}
+
+/**
+ * Formats NIP / NIPPPK line consistently without duplicating prefix.
+ */
+export function formatNipLine(
+  rawNip: string | undefined | null,
+  defaultLabel: 'NIP' | 'NIPPPK' = 'NIP',
+  fallbackValue = '.....................'
+): string {
+  const trimmed = (rawNip || '').trim();
+  if (!trimmed) return `${defaultLabel}. ${fallbackValue}`;
+  if (/^(NIPPPK|NIP)\b/i.test(trimmed)) {
+    return trimmed
+      .replace(/^nipppk\.?\s*/i, 'NIPPPK. ')
+      .replace(/^nip\.?\s*/i, 'NIP. ');
+  }
+  return `${defaultLabel}. ${trimmed}`;
 }

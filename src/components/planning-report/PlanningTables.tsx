@@ -1,0 +1,2006 @@
+import React from 'react';
+import { Plus, Trash2, Upload } from 'lucide-react';
+import {
+  AppSettings,
+  ClassItem,
+  DayOfWeek,
+  PeriodTime,
+  ScheduleItem,
+} from '../../types';
+import { OfficialSignatureBlock } from '../ui/OfficialSignatureBlock';
+import {
+  formatPersonName,
+  formatSchoolName,
+  formatSubjectTitle,
+} from '../../utils/formatPersonName';
+import {
+  SpreadsheetUploadSection,
+  UploadedSheetData,
+} from '../assessment-report/SpreadsheetUploadSection';
+import {
+  AtpRow,
+  CpElementSummary,
+  KktpItem,
+  LkmPeerRow,
+  MingguEfektifRow,
+  ModulAjarSection,
+  MONTHS_GANJIL,
+  MONTHS_GENAP,
+  PlanningReportState,
+  PromesItem,
+  PromesWeekTone,
+  ProtaItem,
+  TOC_SECTIONS,
+} from './planningDefaults';
+
+const DAYS_LIST: DayOfWeek[] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+
+const TONE_BG: Record<PromesWeekTone, string> = {
+  '': 'bg-white',
+  efektif: 'bg-lime-200/80',
+  kegiatan: 'bg-yellow-200/90',
+  libur: 'bg-sky-300/80',
+  sumatif: 'bg-red-500 text-white font-bold',
+};
+
+const NEXT_TONE: Record<PromesWeekTone, PromesWeekTone> = {
+  '': 'efektif',
+  efektif: 'kegiatan',
+  kegiatan: 'libur',
+  libur: 'sumatif',
+  sumatif: '',
+};
+
+interface CommonPrintHeaderProps {
+  settings: AppSettings;
+  titleLines: string[];
+  showKop?: boolean;
+}
+
+const PlanningPrintHeader: React.FC<CommonPrintHeaderProps> = ({
+  settings,
+  titleLines,
+  showKop = true,
+}) => {
+  const schoolDisplay = formatSchoolName(settings.schoolName, 'SMA Negeri 1 Tejakula');
+  return (
+    <div className="mb-3 space-y-2.5">
+      {showKop && (
+        <img
+          src="/assets/kop_sekolah.png"
+          alt={`Kop Sekolah ${schoolDisplay}`}
+          className="w-full max-w-4xl mx-auto h-auto object-contain block"
+        />
+      )}
+      <div className="text-center space-y-0.5">
+        {titleLines.map((line, idx) => (
+          <h2
+            key={idx}
+            className="text-[12pt] font-bold uppercase text-slate-900 leading-snug text-center"
+          >
+            {line}
+          </h2>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+interface IdentityRow {
+  label: string;
+  value: string;
+}
+
+const PlanningIdentityTable: React.FC<{ rows: IdentityRow[] }> = ({ rows }) => (
+  <table className="mb-3 text-[12pt] text-slate-900 border-none">
+    <tbody>
+      {rows.map((r) => (
+        <tr key={r.label}>
+          <td className="pr-4 py-0.5 whitespace-nowrap border-none align-top w-48">
+            {r.label}
+          </td>
+          <td className="pr-2 py-0.5 border-none align-top w-3">:</td>
+          <td className="py-0.5 border-none align-top">{r.value}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+);
+
+const CpSummaryBlock: React.FC<{ items: CpElementSummary[] }> = ({ items }) => (
+  <div className="mb-3 text-[12pt] text-slate-900 leading-snug">
+    <p className="font-bold mb-1">Capaian Pembelajaran (CP)</p>
+    <p className="mb-1">Pada akhir Fase F, murid memiliki kemampuan sebagai berikut.</p>
+    <ul className="list-disc pl-6 space-y-1">
+      {items.map((item, idx) => (
+        <li key={idx}>
+          <span className="font-bold">{item.element}</span>
+          <br />
+          <span className="text-justify">{item.description}</span>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
+function SectionToolbarToggle({
+  label,
+  hasAttachment,
+  onClearAttachment,
+  extra,
+}: {
+  label: string;
+  hasAttachment: boolean;
+  onClearAttachment?: () => void;
+  extra?: React.ReactNode;
+}) {
+  return (
+    <div className="print:hidden mb-3 flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 font-sans">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-bold text-slate-800">{label}</span>
+        {hasAttachment && onClearAttachment && (
+          <button
+            type="button"
+            onClick={onClearAttachment}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 text-[11px] font-semibold cursor-pointer"
+          >
+            Kembali ke Format Aplikasi
+          </button>
+        )}
+      </div>
+      {extra && <div className="flex flex-wrap items-center gap-1.5">{extra}</div>}
+    </div>
+  );
+}
+
+async function parseQuickFileToAttachment(
+  file: File
+): Promise<UploadedSheetData | null> {
+  const lower = file.name.toLowerCase();
+  if (file.type === 'application/pdf' || lower.endsWith('.pdf')) {
+    const { renderPdfFileToImages } = await import(
+      '../assessment-report/pdfToImages'
+    );
+    const res = await renderPdfFileToImages(file, {
+      maxPages: 12,
+      scale: 1.35,
+      quality: 0.78,
+    });
+    if (res.pages.length === 0) return null;
+    return {
+      fileType: 'pdf',
+      fileName: file.name,
+      sheetName: 'PDF',
+      uploadedAt: new Date().toISOString(),
+      rows: [],
+      merges: [],
+      colCount: 0,
+      pdfPages: res.pages,
+      totalPdfPages: res.totalPages,
+    };
+  }
+  const XLSX = await import('xlsx');
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: 'array' });
+  const sheetName = wb.SheetNames[0];
+  if (!sheetName) return null;
+  const ws = wb.Sheets[sheetName];
+  const rawRows = XLSX.utils.sheet_to_json<(string | number | boolean | null)[]>(ws, {
+    header: 1,
+    defval: '',
+    raw: false,
+  });
+  let maxRow = -1;
+  let maxCol = -1;
+  rawRows.forEach((r, ri) => {
+    if (!Array.isArray(r)) return;
+    r.forEach((c, ci) => {
+      if (String(c ?? '').trim() !== '') {
+        maxRow = Math.max(maxRow, ri);
+        maxCol = Math.max(maxCol, ci);
+      }
+    });
+  });
+  if (maxRow < 0 || maxCol < 0) return null;
+  const bRows = Math.min(maxRow + 1, 200);
+  const bCols = Math.min(maxCol + 1, 50);
+  const rows = Array.from({ length: bRows }, (_, ri) =>
+    Array.from({ length: bCols }, (_, ci) => String(rawRows[ri]?.[ci] ?? ''))
+  );
+  const merges = Array.isArray(ws['!merges'])
+    ? ws['!merges']
+        .filter((m) => m.s.r < bRows && m.s.c < bCols)
+        .map((m) => ({
+          s: { r: m.s.r, c: m.s.c },
+          e: { r: Math.min(m.e.r, bRows - 1), c: Math.min(m.e.c, bCols - 1) },
+        }))
+    : [];
+  return {
+    fileType: 'excel',
+    fileName: file.name,
+    sheetName,
+    allSheetNames: wb.SheetNames,
+    uploadedAt: new Date().toISOString(),
+    rows,
+    merges,
+    colCount: bCols,
+  };
+}
+
+const UploadMiniButton: React.FC<{
+  label?: string;
+  onUploaded: (data: UploadedSheetData) => void;
+}> = ({ label = 'Upload PDF / Excel', onUploaded }) => (
+  <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer">
+    <Upload className="w-3.5 h-3.5" />
+    {label}
+    <input
+      type="file"
+      accept=".pdf,.xlsx,.xls,.csv"
+      className="hidden"
+      onChange={async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const parsed = await parseQuickFileToAttachment(file);
+          if (parsed) onUploaded(parsed);
+        } catch {
+          // ignore unreadable file silently
+        }
+        e.target.value = '';
+      }}
+    />
+  </label>
+);
+
+/* ==================== 1. DAFTAR ISI ==================== */
+export const DaftarIsiSection: React.FC<{
+  tocPages: Record<string, string>;
+  onUpdatePage: (id: string, value: string) => void;
+  className?: string;
+}> = ({ tocPages, onUpdatePage, className = '' }) => (
+  <section
+    className={`report-sub-section report-portrait-section py-8 px-6 sm:px-10 ${className}`}
+  >
+    <h2 className="text-[12pt] font-bold uppercase text-center text-slate-900 mb-8 tracking-wide">
+      DAFTAR ISI
+    </h2>
+    <div className="max-w-2xl mx-auto text-[12pt] text-slate-900">
+      <div className="text-right font-semibold mb-3">Halaman</div>
+      <div className="space-y-3">
+        {TOC_SECTIONS.map((sec) => (
+          <div key={sec.id} className="flex items-baseline gap-2">
+            <span className="shrink-0">{sec.label}</span>
+            <span className="flex-1 border-b border-dotted border-slate-700 translate-y-[-3px]" />
+            <span className="shrink-0 w-10 text-right print:inline hidden">
+              {tocPages[sec.id] || sec.defaultPage}
+            </span>
+            <input
+              type="text"
+              value={tocPages[sec.id] ?? sec.defaultPage}
+              onChange={(e) => onUpdatePage(sec.id, e.target.value)}
+              aria-label={`Halaman ${sec.label}`}
+              className="print:hidden w-12 text-right px-1.5 py-0.5 border border-slate-300 rounded text-[11pt] bg-white"
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+);
+
+/* ==================== 2. KALENDER PENDIDIKAN ==================== */
+export const KalenderPendidikanSection: React.FC<{
+  settings: AppSettings;
+  semester: string;
+  academicYear: string;
+  reportDate: string;
+  skNomor: string;
+  skTanggal: string;
+  attachment: UploadedSheetData | null;
+  onChangeMeta: (field: 'kalenderSkNomor' | 'kalenderSkTanggal', value: string) => void;
+  onChangeAttachment: (next: UploadedSheetData | null) => void;
+  className?: string;
+}> = ({
+  settings,
+  semester,
+  academicYear,
+  reportDate,
+  skNomor,
+  skTanggal,
+  attachment,
+  onChangeMeta,
+  onChangeAttachment,
+  className = '',
+}) => {
+  const schoolDisplay = formatSchoolName(settings.schoolName, 'SMA Negeri 1 Tejakula');
+  return (
+    <div className={className}>
+      {attachment ? (
+        <SpreadsheetUploadSection
+          sectionKey="lampiran_umum"
+          title="Kalender Pendidikan"
+          description="Upload file PDF SK Kalender Pendidikan atau Excel/CSV. Isi file langsung tampil dan tercetak."
+          settings={{ ...settings, academicYear }}
+          semester={semester}
+          reportDate={reportDate}
+          data={attachment}
+          allowPdf
+          hideTemplateDownload
+          hideKopHeader
+          onChange={onChangeAttachment}
+          className={className}
+        />
+      ) : (
+        <section className="report-sub-section report-portrait-section">
+          <div className="print:hidden mb-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3 font-sans">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-slate-900">Kalender Pendidikan</p>
+                <p className="text-[11px] text-slate-600">
+                  Isi nomor/tanggal SK di bawah, atau upload PDF/Excel Kalender Pendidikan resmi sekolah.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                Upload PDF / Excel
+                <input
+                  type="file"
+                  accept=".pdf,.xlsx,.xls,.csv"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const { renderPdfFileToImages } = await import(
+                      '../assessment-report/pdfToImages'
+                    );
+                    if (
+                      file.type === 'application/pdf' ||
+                      file.name.toLowerCase().endsWith('.pdf')
+                    ) {
+                      const res = await renderPdfFileToImages(file, {
+                        maxPages: 12,
+                        scale: 1.35,
+                        quality: 0.78,
+                      });
+                      onChangeAttachment({
+                        fileType: 'pdf',
+                        fileName: file.name,
+                        sheetName: 'PDF',
+                        uploadedAt: new Date().toISOString(),
+                        rows: [],
+                        merges: [],
+                        colCount: 0,
+                        pdfPages: res.pages,
+                        totalPdfPages: res.totalPages,
+                      });
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Nomor Keputusan Kepala Sekolah
+                </label>
+                <input
+                  type="text"
+                  value={skNomor}
+                  onChange={(e) => onChangeMeta('kalenderSkNomor', e.target.value)}
+                  className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Tanggal Ditetapkan
+                </label>
+                <input
+                  type="text"
+                  value={skTanggal}
+                  onChange={(e) => onChangeMeta('kalenderSkTanggal', e.target.value)}
+                  className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Official inner cover matching page 3 of PDF */}
+          <div className="border-4 border-double border-slate-900 p-8 sm:p-12 min-h-[700px] flex flex-col justify-between items-center text-center">
+            <img
+              src="/assets/logo_provinsi.png"
+              alt="Logo Provinsi Bali"
+              className="w-24 h-24 object-contain"
+            />
+            <div className="space-y-2">
+              <h2 className="text-lg sm:text-xl font-bold uppercase text-slate-900">
+                KALENDER PENDIDIKAN
+              </h2>
+              <h3 className="text-lg sm:text-xl font-bold uppercase text-slate-900">
+                {schoolDisplay.toUpperCase()}
+              </h3>
+              <p className="text-lg font-bold text-slate-900">
+                TAHUN AJARAN {academicYear}
+              </p>
+              <p className="text-[12pt] text-slate-700 pt-3">
+                Keputusan Kepala Sekolah Nomor: {skNomor}
+                <br />
+                Tanggal: {skTanggal}
+              </p>
+            </div>
+            <div className="font-bold uppercase text-[12pt] text-slate-900 space-y-0.5">
+              <div>PEMERINTAH PROVINSI BALI</div>
+              <div>DINAS PENDIDIKAN, KEPEMUDAAN DAN OLAHRAGA</div>
+            </div>
+          </div>
+
+          <OfficialSignatureBlock
+            settings={{ ...settings, academicYear }}
+            dateStr={reportDate}
+            forceLight
+            className="pt-6"
+          />
+        </section>
+      )}
+    </div>
+  );
+};
+
+/* ==================== 3. JADWAL MENGAJAR ==================== */
+export const JadwalMengajarSection: React.FC<{
+  settings: AppSettings;
+  classes: ClassItem[];
+  periods: PeriodTime[];
+  schedules: ScheduleItem[];
+  semester: string;
+  academicYear: string;
+  reportDate: string;
+  attachment: UploadedSheetData | null;
+  onChangeAttachment: (next: UploadedSheetData | null) => void;
+  className?: string;
+}> = ({
+  settings,
+  classes,
+  periods,
+  schedules,
+  semester,
+  academicYear,
+  reportDate,
+  attachment,
+  onChangeAttachment,
+  className = '',
+}) => {
+  const subjectDisplay = formatSubjectTitle(
+    settings.subject,
+    'Pendidikan Jasmani, Olahraga dan Kesehatan'
+  );
+
+  const classMap = React.useMemo(() => {
+    const map = new Map<string, string>();
+    classes.forEach((c) => map.set(c.id, c.name));
+    return map;
+  }, [classes]);
+
+  const sortedPeriods = React.useMemo(
+    () =>
+      periods.length > 0
+        ? [...periods].sort((a, b) => a.period - b.period)
+        : Array.from({ length: 11 }, (_, i) => ({
+            period: i,
+            name: `Jam ke-${i}`,
+            startTime: '',
+            endTime: '',
+          })),
+    [periods]
+  );
+
+  const getClassesForCell = (day: DayOfWeek, periodNum: number) => {
+    const hits = schedules.filter(
+      (s) => s.day === day && periodNum >= s.periodStart && periodNum <= s.periodEnd
+    );
+    if (hits.length === 0) return '';
+    return hits.map((h) => classMap.get(h.classId) || h.classId).join(', ');
+  };
+
+  if (attachment) {
+    return (
+      <SpreadsheetUploadSection
+        sectionKey="lampiran_umum"
+        title="Jadwal Mengajar"
+        description="Upload PDF/Excel jadwal mengajar jika ingin mengganti tabel otomatis."
+        settings={{ ...settings, academicYear }}
+        semester={semester}
+        reportDate={reportDate}
+        data={attachment}
+        allowPdf
+        hideTemplateDownload
+        onChange={onChangeAttachment}
+        className={className}
+      />
+    );
+  }
+
+  return (
+    <section className={`report-sub-section report-portrait-section ${className}`}>
+      <SectionToolbarToggle
+        label="Jadwal Mengajar (otomatis terhubung dengan data menu Jadwal)"
+        hasAttachment={false}
+        extra={
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer">
+            <Upload className="w-3.5 h-3.5" />
+            Upload PDF / Excel Jadwal
+            <input
+              type="file"
+              accept=".pdf,.xlsx,.xls,.csv"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+                  const { renderPdfFileToImages } = await import(
+                    '../assessment-report/pdfToImages'
+                  );
+                  const res = await renderPdfFileToImages(file, {
+                    maxPages: 6,
+                    scale: 1.4,
+                    quality: 0.8,
+                  });
+                  onChangeAttachment({
+                    fileType: 'pdf',
+                    fileName: file.name,
+                    sheetName: 'PDF',
+                    uploadedAt: new Date().toISOString(),
+                    rows: [],
+                    merges: [],
+                    colCount: 0,
+                    pdfPages: res.pages,
+                    totalPdfPages: res.totalPages,
+                  });
+                }
+                e.target.value = '';
+              }}
+            />
+          </label>
+        }
+      />
+
+      <PlanningPrintHeader
+        settings={settings}
+        titleLines={['JADWAL MENGAJAR']}
+      />
+      <p className="text-[12pt] mb-2 text-slate-900">
+        Mata Pelajaran: {subjectDisplay}
+      </p>
+
+      <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
+        <thead>
+          <tr className="bg-slate-100">
+            <th className="border border-slate-900 px-2 py-1.5 text-center w-24">
+              Jam Pelajaran
+            </th>
+            <th className="border border-slate-900 px-2 py-1.5 text-center w-28">
+              Waktu
+            </th>
+            {DAYS_LIST.map((d) => (
+              <th key={d} className="border border-slate-900 px-2 py-1.5 text-center">
+                {d}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {sortedPeriods.map((p) => (
+            <tr key={p.period}>
+              <td className="border border-slate-900 px-2 py-1.5 text-center">
+                {p.period}
+              </td>
+              <td className="border border-slate-900 px-2 py-1.5 text-center whitespace-nowrap">
+                {p.startTime && p.endTime ? `${p.startTime} – ${p.endTime}` : '-'}
+              </td>
+              {DAYS_LIST.map((d) => (
+                <td key={d} className="border border-slate-900 px-2 py-1.5 text-center">
+                  {getClassesForCell(d, p.period)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <OfficialSignatureBlock
+        settings={{ ...settings, academicYear }}
+        dateStr={reportDate}
+        forceLight
+        className="pt-6"
+      />
+    </section>
+  );
+};
+
+/* ==================== 4. RINCIAN MINGGU EFEKTIF ==================== */
+export const MingguEfektifSection: React.FC<{
+  settings: AppSettings;
+  faseKelas: string;
+  semester: 'Ganjil' | 'Genap';
+  academicYear: string;
+  reportDate: string;
+  jpPerMinggu: number;
+  cadanganMinggu: number;
+  rows: MingguEfektifRow[];
+  onChangeRows: (next: MingguEfektifRow[]) => void;
+  onChangeConfig: (field: 'jpPerMinggu' | 'cadanganMinggu', val: number) => void;
+  className?: string;
+}> = ({
+  settings,
+  faseKelas,
+  semester,
+  academicYear,
+  reportDate,
+  jpPerMinggu,
+  cadanganMinggu,
+  rows,
+  onChangeRows,
+  onChangeConfig,
+  className = '',
+}) => {
+  const schoolDisplay = formatSchoolName(settings.schoolName, 'SMA Negeri 1 Tejakula');
+  const subjectDisplay = formatSubjectTitle(
+    settings.subject,
+    'Pendidikan Jasmani, Olahraga dan Kesehatan'
+  );
+
+  const totalMinggu = rows.reduce((s, r) => s + (Number(r.jmlMinggu) || 0), 0);
+  const totalTidakEfektif = rows.reduce((s, r) => s + (Number(r.tidakEfektif) || 0), 0);
+  const totalEfektif = rows.reduce(
+    (s, r) => s + Math.max(0, (Number(r.jmlMinggu) || 0) - (Number(r.tidakEfektif) || 0)),
+    0
+  );
+  const jamEfektifKotor = totalEfektif * jpPerMinggu;
+  const jamCadangan = cadanganMinggu * jpPerMinggu;
+  const mingguEfektifBersih = Math.max(0, totalEfektif - cadanganMinggu);
+  const jamEfektifBersih = mingguEfektifBersih * jpPerMinggu;
+
+  const updateRow = (id: string, field: keyof MingguEfektifRow, value: string | number) => {
+    onChangeRows(rows.map((r) => (r.id === id ? { ...r, [field]: value } : r)));
+  };
+
+  return (
+    <section className={`report-sub-section report-portrait-section ${className}`}>
+      <SectionToolbarToggle
+        label={`Rincian Minggu Efektif (${semester})`}
+        hasAttachment={false}
+        extra={
+          <div className="flex items-center gap-2 text-[11px]">
+            <label className="flex items-center gap-1">
+              <span>JP/Minggu:</span>
+              <input
+                type="number"
+                min={1}
+                max={12}
+                value={jpPerMinggu}
+                onChange={(e) => onChangeConfig('jpPerMinggu', Math.max(1, Number(e.target.value) || 1))}
+                className="w-12 px-1.5 py-0.5 border border-slate-300 rounded bg-white text-center"
+              />
+            </label>
+            <label className="flex items-center gap-1">
+              <span>Cadangan (Minggu):</span>
+              <input
+                type="number"
+                min={0}
+                max={10}
+                value={cadanganMinggu}
+                onChange={(e) => onChangeConfig('cadanganMinggu', Math.max(0, Number(e.target.value) || 0))}
+                className="w-12 px-1.5 py-0.5 border border-slate-300 rounded bg-white text-center"
+              />
+            </label>
+          </div>
+        }
+      />
+
+      <PlanningPrintHeader
+        settings={settings}
+        titleLines={['RINCIAN MINGGU EFEKTIF', `TAHUN AJARAN ${academicYear}`]}
+      />
+
+      <PlanningIdentityTable
+        rows={[
+          { label: 'Satuan Pendidikan', value: schoolDisplay },
+          { label: 'Mata Pelajaran', value: subjectDisplay },
+          { label: 'Fase/Kelas', value: faseKelas },
+          { label: 'Semester', value: semester },
+        ]}
+      />
+
+      <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900 mb-4">
+        <thead>
+          <tr className="bg-slate-100">
+            <th className="border border-slate-900 px-2 py-1.5 text-center w-10">No</th>
+            <th className="border border-slate-900 px-2 py-1.5 text-center w-36">Nama Bulan</th>
+            <th className="border border-slate-900 px-2 py-1.5 text-center w-24">Jml Minggu</th>
+            <th className="border border-slate-900 px-2 py-1.5 text-center w-28">
+              Minggu Tidak Efektif
+            </th>
+            <th className="border border-slate-900 px-2 py-1.5 text-center w-24">
+              Minggu Efektif
+            </th>
+            <th className="border border-slate-900 px-2 py-1.5 text-center">Ket</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, idx) => {
+            const efektif = Math.max(0, (Number(r.jmlMinggu) || 0) - (Number(r.tidakEfektif) || 0));
+            return (
+              <tr key={r.id}>
+                <td className="border border-slate-900 px-2 py-1 text-center">{idx + 1}</td>
+                <td className="border border-slate-900 px-2 py-1">
+                  <span className="hidden print:inline">{r.bulan}</span>
+                  <input
+                    type="text"
+                    value={r.bulan}
+                    onChange={(e) => updateRow(r.id, 'bulan', e.target.value)}
+                    className="print:hidden w-full border border-slate-200 rounded px-1 py-0.5"
+                  />
+                </td>
+                <td className="border border-slate-900 px-2 py-1 text-center">
+                  <span className="hidden print:inline">{r.jmlMinggu}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={6}
+                    value={r.jmlMinggu}
+                    onChange={(e) => updateRow(r.id, 'jmlMinggu', Number(e.target.value) || 0)}
+                    className="print:hidden w-12 text-center border border-slate-200 rounded px-1 py-0.5"
+                  />
+                </td>
+                <td className="border border-slate-900 px-2 py-1 text-center">
+                  <span className="hidden print:inline">{r.tidakEfektif}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={6}
+                    value={r.tidakEfektif}
+                    onChange={(e) => updateRow(r.id, 'tidakEfektif', Number(e.target.value) || 0)}
+                    className="print:hidden w-12 text-center border border-slate-200 rounded px-1 py-0.5"
+                  />
+                </td>
+                <td className="border border-slate-900 px-2 py-1 text-center font-bold">
+                  {efektif}
+                </td>
+                <td className="border border-slate-900 px-2 py-1 whitespace-pre-line">
+                  <span className="hidden print:inline">{r.keterangan}</span>
+                  <textarea
+                    rows={2}
+                    value={r.keterangan}
+                    onChange={(e) => updateRow(r.id, 'keterangan', e.target.value)}
+                    className="print:hidden w-full border border-slate-200 rounded px-1 py-0.5 text-[11pt]"
+                  />
+                </td>
+              </tr>
+            );
+          })}
+          <tr className="font-bold bg-slate-100">
+            <td colSpan={2} className="border border-slate-900 px-2 py-1.5 text-center">
+              JUMLAH
+            </td>
+            <td className="border border-slate-900 px-2 py-1.5 text-center">{totalMinggu}</td>
+            <td className="border border-slate-900 px-2 py-1.5 text-center">
+              {totalTidakEfektif}
+            </td>
+            <td className="border border-slate-900 px-2 py-1.5 text-center">{totalEfektif}</td>
+            <td className="border border-slate-900 px-2 py-1.5" />
+          </tr>
+        </tbody>
+      </table>
+
+      <div className="text-[12pt] text-slate-900 leading-snug">
+        <p className="font-bold mb-1">Jumlah Minggu Yang Efektif</p>
+        <table className="border-none">
+          <tbody>
+            <tr>
+              <td className="pr-2 py-0.5 border-none">1)</td>
+              <td className="pr-4 py-0.5 border-none">Jumlah minggu yang efektif</td>
+              <td className="pr-2 py-0.5 border-none">:</td>
+              <td className="pr-4 py-0.5 border-none">{totalEfektif} Minggu</td>
+              <td className="py-0.5 border-none" />
+            </tr>
+            <tr>
+              <td className="pr-2 py-0.5 border-none">2)</td>
+              <td className="pr-4 py-0.5 border-none">Jumlah jam pelajaran yang efektif</td>
+              <td className="pr-2 py-0.5 border-none">:</td>
+              <td className="pr-4 py-0.5 border-none">
+                {totalEfektif} Minggu × {jpPerMinggu} Jam Pel.
+              </td>
+              <td className="py-0.5 border-none">= {jamEfektifKotor} Jam Pelajaran</td>
+            </tr>
+            <tr>
+              <td className="pr-2 py-0.5 border-none">3)</td>
+              <td className="pr-4 py-0.5 border-none">Cadangan</td>
+              <td className="pr-2 py-0.5 border-none">:</td>
+              <td className="pr-4 py-0.5 border-none">{cadanganMinggu} Minggu</td>
+              <td className="py-0.5 border-none">= {jamCadangan} Jam Pelajaran</td>
+            </tr>
+            <tr className="font-bold">
+              <td className="pr-2 py-0.5 border-none">4)</td>
+              <td className="pr-4 py-0.5 border-none">Jumlah Jam Efektif</td>
+              <td className="pr-2 py-0.5 border-none">:</td>
+              <td className="pr-4 py-0.5 border-none">
+                {mingguEfektifBersih} Minggu × {jpPerMinggu} Jam Pel.
+              </td>
+              <td className="py-0.5 border-none">= {jamEfektifBersih} Jam Pelajaran</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <OfficialSignatureBlock
+        settings={{ ...settings, academicYear }}
+        dateStr={reportDate}
+        forceLight
+        className="pt-6"
+      />
+    </section>
+  );
+};
+
+/* ==================== 5. PROGRAM TAHUNAN (PROTA) ==================== */
+export const ProtaSection: React.FC<{
+  settings: AppSettings;
+  faseKelas: string;
+  semester: string;
+  academicYear: string;
+  reportDate: string;
+  cpSummaries: CpElementSummary[];
+  items: ProtaItem[];
+  attachment: UploadedSheetData | null;
+  onChangeItems: (next: ProtaItem[]) => void;
+  onChangeAttachment: (next: UploadedSheetData | null) => void;
+  className?: string;
+}> = ({
+  settings,
+  faseKelas,
+  semester,
+  academicYear,
+  reportDate,
+  cpSummaries,
+  items,
+  attachment,
+  onChangeItems,
+  onChangeAttachment,
+  className = '',
+}) => {
+  const schoolDisplay = formatSchoolName(settings.schoolName, 'SMA Negeri 1 Tejakula');
+  const subjectDisplay = formatSubjectTitle(
+    settings.subject,
+    'Pendidikan Jasmani, Olahraga dan Kesehatan'
+  );
+
+  if (attachment) {
+    return (
+      <SpreadsheetUploadSection
+        sectionKey="lampiran_umum"
+        title="Program Tahunan (Prota)"
+        description="Upload PDF/Excel Prota jika ingin menggunakan file sendiri."
+        settings={{ ...settings, academicYear }}
+        semester={semester}
+        reportDate={reportDate}
+        data={attachment}
+        allowPdf
+        hideTemplateDownload
+        onChange={onChangeAttachment}
+        className={className}
+      />
+    );
+  }
+
+  const ganjil = items.filter((i) => i.semester === 'Ganjil');
+  const genap = items.filter((i) => i.semester === 'Genap');
+
+  const addItem = (sem: 'Ganjil' | 'Genap') => {
+    onChangeItems([
+      ...items,
+      {
+        id: `prota-${Date.now()}`,
+        semester: sem,
+        materi: 'Materi Baru',
+        alokasiWaktu: '6 JP',
+        tujuanPembelajaran: ['Tuliskan tujuan pembelajaran di sini...'],
+      },
+    ]);
+  };
+
+  const renderGroup = (label: string, group: ProtaItem[]) => (
+    <>
+      <tr className="bg-slate-200/90 font-bold">
+        <td colSpan={3} className="border border-slate-900 px-2.5 py-1.5 uppercase">
+          {label}
+        </td>
+      </tr>
+      {group.map((item) => (
+        <React.Fragment key={item.id}>
+          {item.tujuanPembelajaran.map((tp, tIdx) => (
+            <tr key={`${item.id}-${tIdx}`}>
+              <td className="border border-slate-900 px-2.5 py-1.5 align-top leading-snug">
+                <span className="hidden print:inline">{tp}</span>
+                <textarea
+                  rows={2}
+                  value={tp}
+                  onChange={(e) => {
+                    const nextTps = [...item.tujuanPembelajaran];
+                    nextTps[tIdx] = e.target.value;
+                    onChangeItems(
+                      items.map((x) =>
+                        x.id === item.id ? { ...x, tujuanPembelajaran: nextTps } : x
+                      )
+                    );
+                  }}
+                  className="print:hidden w-full border border-slate-200 rounded px-1.5 py-1 text-[11pt]"
+                />
+              </td>
+              {tIdx === 0 && (
+                <>
+                  <td
+                    rowSpan={item.tujuanPembelajaran.length}
+                    className="border border-slate-900 px-2.5 py-1.5 align-top text-center font-semibold w-40"
+                  >
+                    <span className="hidden print:inline">{item.materi}</span>
+                    <input
+                      type="text"
+                      value={item.materi}
+                      onChange={(e) =>
+                        onChangeItems(
+                          items.map((x) =>
+                            x.id === item.id ? { ...x, materi: e.target.value } : x
+                          )
+                        )
+                      }
+                      className="print:hidden w-full text-center border border-slate-200 rounded px-1 py-0.5 text-[11pt]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => onChangeItems(items.filter((x) => x.id !== item.id))}
+                      className="print:hidden mt-2 inline-flex items-center gap-1 text-[10px] text-rose-600 hover:underline cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" /> Hapus Materi
+                    </button>
+                  </td>
+                  <td
+                    rowSpan={item.tujuanPembelajaran.length}
+                    className="border border-slate-900 px-2 py-1.5 align-top text-center font-bold w-24"
+                  >
+                    <span className="hidden print:inline">{item.alokasiWaktu}</span>
+                    <input
+                      type="text"
+                      value={item.alokasiWaktu}
+                      onChange={(e) =>
+                        onChangeItems(
+                          items.map((x) =>
+                            x.id === item.id ? { ...x, alokasiWaktu: e.target.value } : x
+                          )
+                        )
+                      }
+                      className="print:hidden w-16 text-center border border-slate-200 rounded px-1 py-0.5 text-[11pt]"
+                    />
+                  </td>
+                </>
+              )}
+            </tr>
+          ))}
+        </React.Fragment>
+      ))}
+    </>
+  );
+
+  return (
+    <section className={`report-sub-section report-portrait-section ${className}`}>
+      <SectionToolbarToggle
+        label="Program Tahunan (Prota)"
+        hasAttachment={false}
+        extra={
+          <>
+            <button
+              type="button"
+              onClick={() => addItem('Ganjil')}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Materi Ganjil
+            </button>
+            <button
+              type="button"
+              onClick={() => addItem('Genap')}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-semibold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Materi Genap
+            </button>
+            <UploadMiniButton onUploaded={onChangeAttachment} />
+          </>
+        }
+      />
+
+      <PlanningPrintHeader
+        settings={settings}
+        titleLines={['PROGRAM TAHUNAN', `TAHUN AJARAN ${academicYear}`]}
+      />
+
+      <PlanningIdentityTable
+        rows={[
+          { label: 'Satuan Pendidikan', value: schoolDisplay },
+          { label: 'Mata Pelajaran', value: subjectDisplay },
+          { label: 'Fase/Kelas', value: faseKelas },
+        ]}
+      />
+
+      <CpSummaryBlock items={cpSummaries} />
+
+      <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
+        <thead>
+          <tr className="bg-slate-100">
+            <th className="border border-slate-900 px-2.5 py-1.5 text-center">
+              Tujuan Pembelajaran
+            </th>
+            <th className="border border-slate-900 px-2.5 py-1.5 text-center w-40">
+              Materi
+            </th>
+            <th className="border border-slate-900 px-2 py-1.5 text-center w-24">
+              Alokasi Waktu
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {renderGroup('SEMESTER GANJIL', ganjil)}
+          {renderGroup('SEMESTER GENAP', genap)}
+        </tbody>
+      </table>
+
+      <OfficialSignatureBlock
+        settings={{ ...settings, academicYear }}
+        dateStr={reportDate}
+        forceLight
+        className="pt-6"
+      />
+    </section>
+  );
+};
+
+/* ==================== 6. PROGRAM SEMESTER (PROMES) — LANDSCAPE ==================== */
+export const PromesSection: React.FC<{
+  settings: AppSettings;
+  faseKelas: string;
+  semester: 'Ganjil' | 'Genap';
+  academicYear: string;
+  reportDate: string;
+  cpSummaries: CpElementSummary[];
+  items: PromesItem[];
+  catatan: string;
+  cadanganJp: number;
+  attachment: UploadedSheetData | null;
+  onChangeItems: (next: PromesItem[]) => void;
+  onChangeCatatan: (val: string) => void;
+  onChangeAttachment: (next: UploadedSheetData | null) => void;
+  className?: string;
+}> = ({
+  settings,
+  faseKelas,
+  semester,
+  academicYear,
+  reportDate,
+  cpSummaries,
+  items,
+  catatan,
+  cadanganJp,
+  attachment,
+  onChangeItems,
+  onChangeCatatan,
+  onChangeAttachment,
+  className = '',
+}) => {
+  const schoolDisplay = formatSchoolName(settings.schoolName, 'SMA Negeri 1 Tejakula');
+  const subjectDisplay = formatSubjectTitle(
+    settings.subject,
+    'Pendidikan Jasmani, Olahraga dan Kesehatan'
+  );
+  const months = semester === 'Ganjil' ? MONTHS_GANJIL : MONTHS_GENAP;
+
+  if (attachment) {
+    return (
+      <SpreadsheetUploadSection
+        sectionKey="lampiran_umum"
+        title={`Program Semester (Promes) - ${semester}`}
+        description="Upload PDF/Excel Promes jika ingin menggunakan file sendiri."
+        settings={{ ...settings, academicYear }}
+        semester={semester}
+        reportDate={reportDate}
+        data={attachment}
+        allowPdf
+        hideTemplateDownload
+        onChange={onChangeAttachment}
+        className={className}
+      />
+    );
+  }
+
+  const colTotals = Array.from({ length: 30 }, (_, colIdx) =>
+    items.reduce((sum, row) => {
+      const cell = row.weeks[colIdx];
+      const n = Number(cell?.value);
+      return sum + (cell?.tone === 'efektif' && !Number.isNaN(n) ? n : 0);
+    }, 0)
+  );
+  const totalEfektifJp = colTotals.reduce((a, b) => a + b, 0);
+
+  const cycleCell = (itemId: string, wIdx: number) => {
+    onChangeItems(
+      items.map((item) => {
+        if (item.id !== itemId) return item;
+        const weeks = [...item.weeks];
+        const curr = weeks[wIdx] || { value: '', tone: '' };
+        const nextTone = NEXT_TONE[curr.tone];
+        const nextVal =
+          nextTone === 'efektif'
+            ? curr.value || '3'
+            : nextTone === ''
+            ? ''
+            : curr.value || (nextTone === 'sumatif' ? 'SAS' : nextTone === 'libur' ? 'Lib' : 'Keg');
+        weeks[wIdx] = { tone: nextTone, value: nextVal };
+        return { ...item, weeks };
+      })
+    );
+  };
+
+  return (
+    <section className={`report-sub-section report-landscape-section ${className}`}>
+      <SectionToolbarToggle
+        label={`Program Semester (Promes) - ${semester} (Lanskap)`}
+        hasAttachment={false}
+        extra={
+          <>
+            <span className="text-[11px] text-slate-600">
+              Klik sel minggu untuk mengubah warna/status (Hijau=Efektif, Kuning=Kegiatan, Biru=Libur/STS, Merah=Sumatif)
+            </span>
+            <UploadMiniButton onUploaded={onChangeAttachment} />
+          </>
+        }
+      />
+
+      <PlanningPrintHeader
+        settings={settings}
+        titleLines={['PROGRAM SEMESTER', `TAHUN AJARAN ${academicYear}`]}
+      />
+
+      <PlanningIdentityTable
+        rows={[
+          { label: 'Satuan Pendidikan', value: schoolDisplay },
+          { label: 'Mata Pelajaran', value: subjectDisplay },
+          { label: 'Fase/Kelas', value: faseKelas },
+          { label: 'Semester', value: semester },
+        ]}
+      />
+
+      <CpSummaryBlock items={cpSummaries} />
+
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[7.5pt] text-slate-900">
+          <thead>
+            <tr className="bg-sky-100">
+              <th
+                rowSpan={2}
+                className="border border-slate-900 px-2 py-1 text-center w-64 print:w-52"
+              >
+                Alur Tujuan Pembelajaran (ATP) / Materi Pembelajaran
+              </th>
+              <th rowSpan={2} className="border border-slate-900 px-1 py-1 text-center w-12">
+                AW (JP)
+              </th>
+              {months.map((m) => (
+                <th
+                  key={m}
+                  colSpan={5}
+                  className="border border-slate-900 px-1 py-0.5 text-center"
+                >
+                  {m}
+                </th>
+              ))}
+            </tr>
+            <tr className="bg-sky-50">
+              {months.map((m) =>
+                [1, 2, 3, 4, 5].map((w) => (
+                  <th
+                    key={`${m}-${w}`}
+                    className="border border-slate-900 w-6 px-0.5 py-0.5 text-center"
+                  >
+                    {w}
+                  </th>
+                ))
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <React.Fragment key={item.id}>
+                <tr className="bg-slate-100 font-bold">
+                  <td colSpan={32} className="border border-slate-900 px-2 py-1 text-blue-950">
+                    {item.judulMateri}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="border border-slate-900 px-2 py-1.5 align-top leading-snug">
+                    <ol className="list-decimal pl-4 space-y-0.5">
+                      {item.tujuanPembelajaran.map((tp, idx) => (
+                        <li key={idx}>{tp}</li>
+                      ))}
+                    </ol>
+                  </td>
+                  <td className="border border-slate-900 px-1 py-1.5 align-top text-center font-bold">
+                    {item.alokasiWaktu}
+                  </td>
+                  {item.weeks.map((cell, wIdx) => (
+                    <td
+                      key={wIdx}
+                      onClick={() => cycleCell(item.id, wIdx)}
+                      title="Klik untuk ganti warna status minggu"
+                      className={`border border-slate-900 px-0.5 py-1 text-center align-middle cursor-pointer print:cursor-default ${TONE_BG[cell.tone]}`}
+                    >
+                      <span className="text-[7.5pt] print:text-[6.5pt] break-words leading-tight">
+                        {cell.value}
+                      </span>
+                    </td>
+                  ))}
+                </tr>
+              </React.Fragment>
+            ))}
+            <tr className="font-bold bg-slate-200">
+              <td className="border border-slate-900 px-2 py-1">Jumlah Jam Efektif</td>
+              <td className="border border-slate-900 px-1 py-1 text-center">
+                {totalEfektifJp} JP
+              </td>
+              {colTotals.map((t, i) => (
+                <td key={i} className="border border-slate-900 px-0.5 py-1 text-center">
+                  {t > 0 ? t : ''}
+                </td>
+              ))}
+            </tr>
+            <tr className="font-bold bg-slate-100">
+              <td className="border border-slate-900 px-2 py-1">Jumlah Jam Cadangan</td>
+              <td className="border border-slate-900 px-1 py-1 text-center">
+                {cadanganJp} JP
+              </td>
+              <td colSpan={30} className="border border-slate-900 px-2 py-1" />
+            </tr>
+            <tr className="font-bold bg-slate-200">
+              <td className="border border-slate-900 px-2 py-1">
+                Jumlah Jam Total Semester {semester}
+              </td>
+              <td className="border border-slate-900 px-1 py-1 text-center">
+                {totalEfektifJp + cadanganJp} JP
+              </td>
+              <td colSpan={30} className="border border-slate-900 px-2 py-1" />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-2 italic text-[11pt] text-slate-800">
+        <span className="hidden print:inline">{catatan}</span>
+        <input
+          type="text"
+          value={catatan}
+          onChange={(e) => onChangeCatatan(e.target.value)}
+          className="print:hidden w-full max-w-md border border-slate-200 rounded px-2 py-1 text-[11pt] not-italic"
+        />
+      </div>
+
+      <OfficialSignatureBlock
+        settings={{ ...settings, academicYear }}
+        dateStr={reportDate}
+        forceLight
+        className="pt-6"
+      />
+    </section>
+  );
+};
+
+/* ==================== 7. CP & ATP (LANDSCAPE) ==================== */
+export const CpAtpSection: React.FC<{
+  settings: AppSettings;
+  faseKelas: string;
+  semester: string;
+  academicYear: string;
+  reportDate: string;
+  cpSummaries: CpElementSummary[];
+  rows: AtpRow[];
+  attachment: UploadedSheetData | null;
+  onChangeRows: (next: AtpRow[]) => void;
+  onChangeAttachment: (next: UploadedSheetData | null) => void;
+  className?: string;
+}> = ({
+  settings,
+  faseKelas,
+  semester,
+  academicYear,
+  reportDate,
+  cpSummaries,
+  rows,
+  attachment,
+  onChangeRows,
+  onChangeAttachment,
+  className = '',
+}) => {
+  const schoolDisplay = formatSchoolName(settings.schoolName, 'SMA Negeri 1 Tejakula');
+  const subjectDisplay = formatSubjectTitle(
+    settings.subject,
+    'Pendidikan Jasmani, Olahraga dan Kesehatan'
+  );
+
+  if (attachment) {
+    return (
+      <SpreadsheetUploadSection
+        sectionKey="lampiran_umum"
+        title="Capaian Pembelajaran dan ATP (CP-ATP)"
+        description="Upload PDF/Excel CP-ATP jika ingin menggunakan file sendiri."
+        settings={{ ...settings, academicYear }}
+        semester={semester}
+        reportDate={reportDate}
+        data={attachment}
+        allowPdf
+        hideTemplateDownload
+        onChange={onChangeAttachment}
+        className={className}
+      />
+    );
+  }
+
+  const updateRow = (id: string, field: keyof AtpRow, val: string) => {
+    onChangeRows(rows.map((r) => (r.id === id ? { ...r, [field]: val } : r)));
+  };
+
+  return (
+    <section className={`report-sub-section report-landscape-section ${className}`}>
+      <SectionToolbarToggle
+        label="Capaian Pembelajaran & Alur Tujuan Pembelajaran (CP-ATP) (Lanskap)"
+        hasAttachment={false}
+        extra={
+          <>
+          <button
+            type="button"
+            onClick={() =>
+              onChangeRows([
+                ...rows,
+                {
+                  id: `atp-${Date.now()}`,
+                  elemen: 'Terampil Bergerak',
+                  tujuanPembelajaran: '',
+                  kktp: '',
+                  materi: '',
+                  asesmen: '',
+                  kegiatanPembelajaran: '',
+                  dimensiProfil: '',
+                  kerangkaPembelajaran: '',
+                  alokasiWaktu: '',
+                },
+              ])
+            }
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" /> Tambah Baris ATP
+          </button>
+          <UploadMiniButton onUploaded={onChangeAttachment} />
+          </>
+        }
+      />
+
+      <PlanningPrintHeader
+        settings={settings}
+        titleLines={['ALUR TUJUAN PEMBELAJARAN (ATP)', 'MATA PELAJARAN: PJOK (BSKAP NOMOR 046/H/KR/2025)']}
+      />
+
+      <PlanningIdentityTable
+        rows={[
+          { label: 'Satuan Pendidikan', value: schoolDisplay },
+          { label: 'Mata Pelajaran', value: subjectDisplay },
+          { label: 'Fase/Kelas', value: faseKelas },
+          { label: 'Tahun Ajaran', value: academicYear },
+        ]}
+      />
+
+      <CpSummaryBlock items={cpSummaries} />
+
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[7.5pt] text-slate-900">
+          <thead>
+            <tr className="bg-slate-100">
+              <th className="border border-slate-900 px-1.5 py-1 text-center">
+                Capaian Pembelajaran (Elemen)
+              </th>
+              <th className="border border-slate-900 px-1.5 py-1 text-center">
+                Tujuan Pembelajaran
+              </th>
+              <th className="border border-slate-900 px-1.5 py-1 text-center">
+                Kriteria Ketercapaian Tujuan Pembelajaran (KKTP)
+              </th>
+              <th className="border border-slate-900 px-1.5 py-1 text-center">Materi/Topik</th>
+              <th className="border border-slate-900 px-1.5 py-1 text-center">Asesmen</th>
+              <th className="border border-slate-900 px-1.5 py-1 text-center">
+                Kegiatan Pembelajaran
+              </th>
+              <th className="border border-slate-900 px-1.5 py-1 text-center">
+                8 Dimensi Profil Lulusan
+              </th>
+              <th className="border border-slate-900 px-1.5 py-1 text-center">
+                Kerangka Pembelajaran
+              </th>
+              <th className="border border-slate-900 px-1.5 py-1 text-center w-16">
+                Alokasi Waktu
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                {(
+                  [
+                    'elemen',
+                    'tujuanPembelajaran',
+                    'kktp',
+                    'materi',
+                    'asesmen',
+                    'kegiatanPembelajaran',
+                    'dimensiProfil',
+                    'kerangkaPembelajaran',
+                    'alokasiWaktu',
+                  ] as (keyof AtpRow)[]
+                ).map((field) => (
+                  <td
+                    key={field}
+                    className={`border border-slate-900 px-1.5 py-1 align-top ${
+                      field === 'alokasiWaktu' ? 'text-center font-bold' : ''
+                    } ${field === 'elemen' ? 'font-bold' : ''}`}
+                  >
+                    <span className="hidden print:inline">{r[field]}</span>
+                    <textarea
+                      rows={3}
+                      value={r[field]}
+                      onChange={(e) => updateRow(r.id, field, e.target.value)}
+                      className="print:hidden w-full border border-slate-200 rounded px-1 py-0.5 text-[9.5pt]"
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <OfficialSignatureBlock
+        settings={{ ...settings, academicYear }}
+        dateStr={reportDate}
+        forceLight
+        className="pt-6"
+      />
+    </section>
+  );
+};
+
+/* ==================== 8. MODUL AJAR ==================== */
+export const ModulAjarSectionView: React.FC<{
+  settings: AppSettings;
+  faseKelas: string;
+  semester: string;
+  academicYear: string;
+  reportDate: string;
+  modulTitle: string;
+  modulAlokasiWaktu: string;
+  rows: ModulAjarSection[];
+  attachment: UploadedSheetData | null;
+  onChangeField: (field: 'modulTitle' | 'modulAlokasiWaktu', val: string) => void;
+  onChangeRows: (next: ModulAjarSection[]) => void;
+  onChangeAttachment: (next: UploadedSheetData | null) => void;
+  className?: string;
+}> = ({
+  settings,
+  faseKelas,
+  semester,
+  academicYear,
+  reportDate,
+  modulTitle,
+  modulAlokasiWaktu,
+  rows,
+  attachment,
+  onChangeField,
+  onChangeRows,
+  onChangeAttachment,
+  className = '',
+}) => {
+  const schoolDisplay = formatSchoolName(settings.schoolName, 'SMA Negeri 1 Tejakula');
+  const subjectDisplay = formatSubjectTitle(
+    settings.subject,
+    'Pendidikan Jasmani, Olahraga dan Kesehatan'
+  );
+  const teacherDisplay = formatPersonName(settings.teacherName, '-');
+
+  if (attachment) {
+    return (
+      <SpreadsheetUploadSection
+        sectionKey="lampiran_umum"
+        title="Modul Ajar"
+        description="Upload PDF/Excel Modul Ajar jika ingin menggunakan file sendiri."
+        settings={{ ...settings, academicYear }}
+        semester={semester}
+        reportDate={reportDate}
+        data={attachment}
+        allowPdf
+        hideTemplateDownload
+        onChange={onChangeAttachment}
+        className={className}
+      />
+    );
+  }
+
+  return (
+    <section className={`report-sub-section report-portrait-section ${className}`}>
+      <SectionToolbarToggle
+        label="Modul Ajar"
+        hasAttachment={false}
+        extra={
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <input
+              type="text"
+              value={modulTitle}
+              onChange={(e) => onChangeField('modulTitle', e.target.value)}
+              placeholder="Judul Modul"
+              className="px-2 py-1 border border-slate-300 rounded bg-white"
+            />
+            <input
+              type="text"
+              value={modulAlokasiWaktu}
+              onChange={(e) => onChangeField('modulAlokasiWaktu', e.target.value)}
+              placeholder="Alokasi Waktu"
+              className="px-2 py-1 border border-slate-300 rounded bg-white w-36"
+            />
+            <UploadMiniButton onUploaded={onChangeAttachment} />
+          </div>
+        }
+      />
+
+      <PlanningPrintHeader
+        settings={settings}
+        titleLines={['MODUL AJAR', modulTitle]}
+      />
+
+      <PlanningIdentityTable
+        rows={[
+          { label: 'Satuan Pendidikan', value: schoolDisplay },
+          { label: 'Mata Pelajaran', value: subjectDisplay },
+          { label: 'Fase / Kelas', value: faseKelas },
+          { label: 'Semester', value: semester },
+          { label: 'Alokasi Waktu', value: modulAlokasiWaktu },
+          { label: 'Nama Penyusun', value: teacherDisplay },
+        ]}
+      />
+
+      <table className="w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
+        <thead>
+          <tr className="bg-slate-100">
+            <th className="border border-slate-900 px-2.5 py-1.5 text-center w-48">
+              Komponen
+            </th>
+            <th className="border border-slate-900 px-2.5 py-1.5 text-center">Uraian</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td className="border border-slate-900 px-2.5 py-2 font-bold align-top">
+                {r.komponen}
+              </td>
+              <td className="border border-slate-900 px-2.5 py-2 align-top whitespace-pre-line leading-snug">
+                <span className="hidden print:inline">{r.uraian}</span>
+                <textarea
+                  rows={5}
+                  value={r.uraian}
+                  onChange={(e) =>
+                    onChangeRows(
+                      rows.map((x) => (x.id === r.id ? { ...x, uraian: e.target.value } : x))
+                    )
+                  }
+                  className="print:hidden w-full border border-slate-200 rounded px-2 py-1 text-[11pt]"
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <OfficialSignatureBlock
+        settings={{ ...settings, academicYear }}
+        dateStr={reportDate}
+        forceLight
+        className="pt-6"
+      />
+    </section>
+  );
+};
+
+/* ==================== 9. LEMBAR KERJA MURID (LKM) ==================== */
+export const LkmSectionView: React.FC<{
+  settings: AppSettings;
+  state: PlanningReportState;
+  semester: string;
+  academicYear: string;
+  reportDate: string;
+  onChange: (partial: Partial<PlanningReportState>) => void;
+  className?: string;
+}> = ({ settings, state, semester, academicYear, reportDate, onChange, className = '' }) => {
+  const subjectDisplay = formatSubjectTitle(
+    settings.subject,
+    'Pendidikan Jasmani, Olahraga dan Kesehatan'
+  );
+
+  if (state.lkmAttachment) {
+    return (
+      <SpreadsheetUploadSection
+        sectionKey="lampiran_umum"
+        title="Lembar Kerja Murid (LKM)"
+        description="Upload PDF/Excel LKM jika ingin menggunakan file sendiri."
+        settings={{ ...settings, academicYear }}
+        semester={semester}
+        reportDate={reportDate}
+        data={state.lkmAttachment}
+        allowPdf
+        hideTemplateDownload
+        onChange={(next) => onChange({ lkmAttachment: next })}
+        className={className}
+      />
+    );
+  }
+
+  const updatePeerRow = (id: string, val: string) => {
+    onChange({
+      lkmPeerRows: state.lkmPeerRows.map((r) => (r.id === id ? { ...r, indikator: val } : r)),
+    });
+  };
+
+  return (
+    <section className={`report-sub-section report-portrait-section ${className}`}>
+      <SectionToolbarToggle
+        label="Lembar Kerja Murid (LKM)"
+        hasAttachment={false}
+        extra={
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <input
+              type="text"
+              value={state.lkmMateri}
+              onChange={(e) => onChange({ lkmMateri: e.target.value })}
+              placeholder="Materi"
+              className="px-2 py-1 border border-slate-300 rounded bg-white"
+            />
+            <input
+              type="text"
+              value={state.lkmAlokasiWaktu}
+              onChange={(e) => onChange({ lkmAlokasiWaktu: e.target.value })}
+              placeholder="Alokasi Waktu"
+              className="px-2 py-1 border border-slate-300 rounded bg-white w-32"
+            />
+            <UploadMiniButton onUploaded={(next) => onChange({ lkmAttachment: next })} />
+          </div>
+        }
+      />
+
+      <PlanningPrintHeader
+        settings={settings}
+        titleLines={['LEMBAR KERJA MURID (LKM)']}
+        showKop={false}
+      />
+
+      <PlanningIdentityTable
+        rows={[
+          { label: 'Mata Pelajaran', value: subjectDisplay },
+          { label: 'Materi', value: state.lkmMateri },
+          { label: 'Fase/Kelas', value: state.faseKelas },
+          { label: 'Alokasi Waktu', value: state.lkmAlokasiWaktu },
+        ]}
+      />
+
+      <div className="space-y-4 text-[12pt] text-slate-900 leading-snug">
+        <div>
+          <h3 className="font-bold uppercase mb-1">A. IDENTITAS MURID</h3>
+          <table className="border-none text-[12pt]">
+            <tbody>
+              {['Nama', 'Kelas', 'No Absen', 'Kelompok', 'Hari/Tanggal'].map((lbl) => (
+                <tr key={lbl}>
+                  <td className="pr-4 py-0.5 border-none w-36">{lbl}</td>
+                  <td className="pr-2 py-0.5 border-none w-3">:</td>
+                  <td className="py-0.5 border-none">................................................</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div>
+          <h3 className="font-bold uppercase mb-1">B. RINGKASAN MATERI</h3>
+          <div className="hidden print:block whitespace-pre-line">{state.lkmRingkasan}</div>
+          <textarea
+            rows={5}
+            value={state.lkmRingkasan}
+            onChange={(e) => onChange({ lkmRingkasan: e.target.value })}
+            className="print:hidden w-full border border-slate-300 rounded p-2 text-[11pt]"
+          />
+        </div>
+
+        <div>
+          <h3 className="font-bold uppercase mb-1">
+            C. AKTIVITAS PRAKTIK (PENYELIDIKAN MANDIRI &amp; KELOMPOK)
+          </h3>
+          <div className="hidden print:block whitespace-pre-line">{state.lkmAktivitas}</div>
+          <textarea
+            rows={4}
+            value={state.lkmAktivitas}
+            onChange={(e) => onChange({ lkmAktivitas: e.target.value })}
+            className="print:hidden w-full border border-slate-300 rounded p-2 text-[11pt]"
+          />
+        </div>
+
+        <div>
+          <h3 className="font-bold uppercase mb-1">
+            D. LEMBAR ANALISIS &amp; DISKUSI KELOMPOK
+          </h3>
+          <div className="hidden print:block whitespace-pre-line">{state.lkmAnalisis}</div>
+          <textarea
+            rows={4}
+            value={state.lkmAnalisis}
+            onChange={(e) => onChange({ lkmAnalisis: e.target.value })}
+            className="print:hidden w-full border border-slate-300 rounded p-2 text-[11pt]"
+          />
+        </div>
+
+        <div>
+          <h3 className="font-bold uppercase mb-1">
+            E. REFLEKSI DIRI &amp; PENILAIAN SEJAWAT
+          </h3>
+          <p className="mb-1">
+            Isilah tabel di bawah ini secara jujur dengan memberikan tanda centang (√) pada kolom Skor yang sesuai.
+            <br />
+            <span className="italic">
+              Keterangan Skor: 3 = Baik/Sesuai, 2 = Cukup/Kurang Konsisten, 1 = Perlu Perbaikan
+            </span>
+          </p>
+          <table className="w-full border-collapse border border-slate-900 text-[12pt]">
+            <thead>
+              <tr className="bg-slate-800 text-white print:bg-slate-200 print:text-slate-900">
+                <th className="border border-slate-900 px-2 py-1.5 text-center w-10">No</th>
+                <th className="border border-slate-900 px-2 py-1.5 text-left">
+                  Indikator Gerakan yang Diamati
+                </th>
+                <th className="border border-slate-900 px-2 py-1.5 text-center w-14">Skor 3</th>
+                <th className="border border-slate-900 px-2 py-1.5 text-center w-14">Skor 2</th>
+                <th className="border border-slate-900 px-2 py-1.5 text-center w-14">Skor 1</th>
+                <th className="border border-slate-900 px-2 py-1.5 text-center w-36">
+                  Catatan Koreksi
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {state.lkmPeerRows.map((row: LkmPeerRow, idx: number) => (
+                <tr key={row.id}>
+                  <td className="border border-slate-900 px-2 py-1.5 text-center">{idx + 1}</td>
+                  <td className="border border-slate-900 px-2 py-1.5">
+                    <span className="hidden print:inline">{row.indikator}</span>
+                    <input
+                      type="text"
+                      value={row.indikator}
+                      onChange={(e) => updatePeerRow(row.id, e.target.value)}
+                      className="print:hidden w-full border border-slate-200 rounded px-1.5 py-0.5 text-[11pt]"
+                    />
+                  </td>
+                  <td className="border border-slate-900 px-2 py-1.5" />
+                  <td className="border border-slate-900 px-2 py-1.5" />
+                  <td className="border border-slate-900 px-2 py-1.5" />
+                  <td className="border border-slate-900 px-2 py-1.5" />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <OfficialSignatureBlock
+        settings={{ ...settings, academicYear }}
+        dateStr={reportDate}
+        forceLight
+        className="pt-6"
+      />
+    </section>
+  );
+};
+
+/* ==================== 10. KKTP ==================== */
+export const KktpSectionView: React.FC<{
+  settings: AppSettings;
+  faseKelas: string;
+  semester: 'Ganjil' | 'Genap';
+  academicYear: string;
+  reportDate: string;
+  cpSummaries: CpElementSummary[];
+  items: KktpItem[];
+  attachment: UploadedSheetData | null;
+  onChangeItems: (next: KktpItem[]) => void;
+  onChangeAttachment: (next: UploadedSheetData | null) => void;
+  className?: string;
+}> = ({
+  settings,
+  faseKelas,
+  semester,
+  academicYear,
+  reportDate,
+  cpSummaries,
+  items,
+  attachment,
+  onChangeItems,
+  onChangeAttachment,
+  className = '',
+}) => {
+  const schoolDisplay = formatSchoolName(settings.schoolName, 'SMA Negeri 1 Tejakula');
+  const subjectDisplay = formatSubjectTitle(
+    settings.subject,
+    'Pendidikan Jasmani, Olahraga dan Kesehatan'
+  );
+
+  if (attachment) {
+    return (
+      <SpreadsheetUploadSection
+        sectionKey="lampiran_umum"
+        title={`KKTP (${semester})`}
+        description="Upload PDF/Excel KKTP jika ingin menggunakan file sendiri."
+        settings={{ ...settings, academicYear }}
+        semester={semester}
+        reportDate={reportDate}
+        data={attachment}
+        allowPdf
+        hideTemplateDownload
+        onChange={onChangeAttachment}
+        className={className}
+      />
+    );
+  }
+
+  const filtered = items.filter((i) => i.semester === semester);
+
+  return (
+    <section className={`report-sub-section report-portrait-section ${className}`}>
+      <SectionToolbarToggle
+        label={`Kriteria Ketercapaian Tujuan Pembelajaran (KKTP) - ${semester}`}
+        hasAttachment={false}
+        extra={<UploadMiniButton onUploaded={onChangeAttachment} />}
+      />
+
+      <PlanningPrintHeader
+        settings={settings}
+        titleLines={[
+          'KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP)',
+          `MATA PELAJARAN ${subjectDisplay.toUpperCase()}`,
+        ]}
+      />
+
+      <PlanningIdentityTable
+        rows={[
+          { label: 'Satuan Pendidikan', value: schoolDisplay },
+          { label: 'Mata Pelajaran', value: subjectDisplay },
+          { label: 'Fase/Kelas', value: faseKelas },
+          { label: 'Semester', value: semester },
+          { label: 'Tahun Penyusunan', value: academicYear },
+        ]}
+      />
+
+      <CpSummaryBlock items={cpSummaries} />
+
+      <table className="w-full border-collapse border border-slate-900 text-[10.5pt] print:text-[9.5pt] text-slate-900">
+        <thead>
+          <tr className="bg-slate-100">
+            <th rowSpan={2} className="border border-slate-900 px-2 py-1.5 text-center w-64">
+              Tujuan Pembelajaran
+            </th>
+            <th colSpan={4} className="border border-slate-900 px-2 py-1 text-center">
+              Kriteria Ketercapaian Tujuan Pembelajaran
+            </th>
+            <th rowSpan={2} className="border border-slate-900 px-2 py-1.5 text-center w-40">
+              Ket
+            </th>
+          </tr>
+          <tr className="bg-slate-100">
+            <th className="border border-slate-900 px-1 py-1 text-center w-20">
+              Baru Berkembang
+            </th>
+            <th className="border border-slate-900 px-1 py-1 text-center w-16">Layak</th>
+            <th className="border border-slate-900 px-1 py-1 text-center w-16">Cakap</th>
+            <th className="border border-slate-900 px-1 py-1 text-center w-16">Mahir</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filtered.map((item, idx) => (
+            <React.Fragment key={item.id}>
+              {item.tujuanPembelajaran.map((tp, tIdx) => (
+                <tr key={`${item.id}-${tIdx}`}>
+                  <td className="border border-slate-900 px-2 py-1.5 align-top leading-snug">
+                    {tp}
+                  </td>
+                  {tIdx === 0 && (
+                    <>
+                      <td
+                        rowSpan={item.tujuanPembelajaran.length}
+                        className="border border-slate-900 px-1 py-1.5 text-center align-top"
+                      >
+                        <span className="hidden print:inline">{item.baruBerkembang}</span>
+                        <input
+                          type="text"
+                          value={item.baruBerkembang}
+                          onChange={(e) =>
+                            onChangeItems(
+                              items.map((x) =>
+                                x.id === item.id ? { ...x, baruBerkembang: e.target.value } : x
+                              )
+                            )
+                          }
+                          className="print:hidden w-full text-center border border-slate-200 rounded px-0.5 py-0.5 text-[10pt]"
+                        />
+                      </td>
+                      <td
+                        rowSpan={item.tujuanPembelajaran.length}
+                        className="border border-slate-900 px-1 py-1.5 text-center align-top"
+                      >
+                        {item.layak}
+                      </td>
+                      <td
+                        rowSpan={item.tujuanPembelajaran.length}
+                        className="border border-slate-900 px-1 py-1.5 text-center align-top"
+                      >
+                        {item.cakap}
+                      </td>
+                      <td
+                        rowSpan={item.tujuanPembelajaran.length}
+                        className="border border-slate-900 px-1 py-1.5 text-center align-top"
+                      >
+                        {item.mahir}
+                      </td>
+                    </>
+                  )}
+                  {idx === 0 && tIdx === 0 && (
+                    <td
+                      rowSpan={filtered.reduce(
+                        (sum, f) => sum + f.tujuanPembelajaran.length,
+                        0
+                      )}
+                      className="border border-slate-900 px-2 py-1.5 align-top text-[9.5pt] leading-snug"
+                    >
+                      <p className="mb-2">
+                        <strong>Baru Berkembang:</strong> Belum Mencapai Ketuntasan, Remedial di
+                        Seluruh Bagian
+                      </p>
+                      <p className="mb-2">
+                        <strong>Layak:</strong> Belum Mencapai Ketuntasan, Remedial di Bagian yang
+                        Diperlukan
+                      </p>
+                      <p className="mb-2">
+                        <strong>Cakap:</strong> Sudah Mencapai Ketuntasan, Tidak Perlu Remedial
+                      </p>
+                      <p>
+                        <strong>Mahir:</strong> Sudah Mencapai Ketuntasan, Perlu Pengayaan atau
+                        Tantangan lebih
+                      </p>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </React.Fragment>
+          ))}
+        </tbody>
+      </table>
+
+      <OfficialSignatureBlock
+        settings={{ ...settings, academicYear }}
+        dateStr={reportDate}
+        forceLight
+        className="pt-6"
+      />
+    </section>
+  );
+};

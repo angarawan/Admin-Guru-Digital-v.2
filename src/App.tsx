@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   AppSettings,
   ClassItem,
@@ -79,6 +79,7 @@ import { Cloud, LogIn, RefreshCw, X, AlertCircle, Copy, Check, ExternalLink } fr
 
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
+import { BottomNavBar } from './components/layout/BottomNavBar';
 import { DashboardView } from './components/views/DashboardView';
 import { ClassesView } from './components/views/ClassesView';
 import { StudentsView } from './components/views/StudentsView';
@@ -86,6 +87,7 @@ import { ScheduleView } from './components/views/ScheduleView';
 import { AttendanceView } from './components/views/AttendanceView';
 import { JournalView } from './components/views/JournalView';
 import { KnowledgeAssessmentView } from './components/views/KnowledgeAssessmentView';
+import { ProcessAssessmentView } from './components/views/ProcessAssessmentView';
 import { StsSasAssessmentView } from './components/views/StsSasAssessmentView';
 import { SkillAssessmentView } from './components/views/SkillAssessmentView';
 import { AttitudeAssessmentView } from './components/views/AttitudeAssessmentView';
@@ -96,6 +98,11 @@ import { JournalRecapView } from './components/views/JournalRecapView';
 import { GradesRecapView } from './components/views/GradesRecapView';
 import { LearningImplementationReportView } from './components/views/LearningImplementationReportView';
 import { AssessmentReportView } from './components/views/AssessmentReportView';
+import { PlanningReportView } from './components/views/PlanningReportView';
+import { HomeroomReportView } from './components/views/HomeroomReportView';
+import { SelfDevelopmentReportView } from './components/views/SelfDevelopmentReportView';
+import { ExtracurricularReportView } from './components/views/ExtracurricularReportView';
+import { GenericReportView } from './components/views/GenericReportView';
 import { SettingsView } from './components/views/SettingsView';
 
 export default function App() {
@@ -120,6 +127,14 @@ export default function App() {
   );
   const [attitudeAssessments, setAttitudeAssessments] = useState<AttitudeAssessment[]>(
     getAttitudeAssessments()
+  );
+  const pureAttitudeAssessments = useMemo(
+    () => attitudeAssessments.filter((a) => !a.id.startsWith('proc-')),
+    [attitudeAssessments]
+  );
+  const processAssessments = useMemo(
+    () => attitudeAssessments.filter((a) => a.id.startsWith('proc-')),
+    [attitudeAssessments]
   );
   const [mentoringJournals, setMentoringJournals] = useState<MentoringJournal[]>(
     getMentoringJournals()
@@ -495,7 +510,7 @@ export default function App() {
         />
 
         {/* Viewport Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-24 print:p-0 print:pb-0 max-w-7xl w-full mx-auto">
           {authError && (
             <div className="mb-4 no-print flex items-start justify-between gap-3 p-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 text-xs">
               <div className="flex items-start gap-2.5 flex-1">
@@ -680,6 +695,19 @@ export default function App() {
             />
           )}
 
+          {currentMenu === 'nilai_proses' && (
+            <ProcessAssessmentView
+              students={students}
+              classes={classes}
+              settings={settings}
+              existingAssessments={processAssessments}
+              onSaveAssessmentBatch={handleSaveAttitudeBatch}
+              onDeleteAssessment={handleDeleteAttitude}
+              onBatchDeleteAssessments={handleBatchDeleteAttitude}
+              onNavigateToDashboard={() => setCurrentMenu('dashboard')}
+            />
+          )}
+
           {currentMenu === 'nilai_sts_sas' && (
             <StsSasAssessmentView
               students={students}
@@ -712,7 +740,7 @@ export default function App() {
               students={students}
               classes={classes}
               settings={settings}
-              existingAssessments={attitudeAssessments}
+              existingAssessments={pureAttitudeAssessments}
               onSaveAssessmentBatch={handleSaveAttitudeBatch}
               onDeleteAssessment={handleDeleteAttitude}
               onBatchDeleteAssessments={handleBatchDeleteAttitude}
@@ -769,13 +797,22 @@ export default function App() {
               classes={classes}
               knowledgeAssessments={knowledgeAssessments}
               skillAssessments={skillAssessments}
-              attitudeAssessments={attitudeAssessments}
+              attitudeAssessments={pureAttitudeAssessments}
               attendance={attendance}
               settings={settings}
               onSaveKnowledgeBatch={handleSaveKnowledgeBatch}
               onBatchDeleteKnowledge={handleBatchDeleteKnowledge}
               onSaveSkillBatch={handleSaveSkillBatch}
               onBatchDeleteSkills={handleBatchDeleteSkills}
+            />
+          )}
+
+          {currentMenu === 'laporan_perencanaan' && (
+            <PlanningReportView
+              settings={settings}
+              classes={classes}
+              periods={periods}
+              schedules={schedules}
             />
           )}
 
@@ -797,9 +834,38 @@ export default function App() {
               classes={classes}
               knowledgeAssessments={knowledgeAssessments}
               skillAssessments={skillAssessments}
-              attitudeAssessments={attitudeAssessments}
+              attitudeAssessments={pureAttitudeAssessments}
+              attendance={attendance}
               settings={settings}
             />
+          )}
+
+          {currentMenu === 'laporan_guru_wali' && (
+            <GenericReportView
+              reportKey="guru_wali"
+              title="Guru Wali"
+              coverTitle="LAPORAN GURU WALI"
+              description="Dokumen laporan tugas Guru Wali lengkap dengan halaman cover, uraian pembinaan, lampiran PDF/Excel, dan dokumentasi."
+              settings={settings}
+            />
+          )}
+
+          {currentMenu === 'laporan_wali_kelas' && (
+            <HomeroomReportView
+              settings={settings}
+              classes={classes}
+              students={students}
+              attendance={attendance}
+              mentoringJournals={mentoringJournals}
+            />
+          )}
+
+          {currentMenu === 'laporan_ekstrakurikuler' && (
+            <ExtracurricularReportView settings={settings} />
+          )}
+
+          {currentMenu === 'laporan_pengembangan_diri' && (
+            <SelfDevelopmentReportView settings={settings} />
           )}
 
           {currentMenu === 'pengaturan' && (
@@ -818,6 +884,13 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {/* Bottom Navigation Bar */}
+      <BottomNavBar
+        currentMenu={currentMenu}
+        onSelectMenu={(menu) => setCurrentMenu(menu)}
+        isSidebarCollapsed={isSidebarCollapsed}
+      />
     </div>
   );
 }
