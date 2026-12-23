@@ -22,12 +22,12 @@ export const SchoolKopHeader: React.FC<SchoolKopHeaderProps> = ({
   const borderColor = forceLight ? 'border-slate-300' : 'border-slate-300 dark:border-slate-700';
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4 mb-5 print:mb-5">
       <div className="bg-white rounded-lg overflow-hidden border border-slate-200/80 dark:border-slate-700 print:border-none print:rounded-none">
         <img
           src="/assets/kop_sekolah.png"
           alt="Kop Sekolah SMA Negeri 1 Tejakula"
-          className={`w-full mx-auto h-auto object-contain block print:max-w-full print:w-full ${compact ? 'max-w-3xl' : 'max-w-4xl'}`}
+          className={`w-full mx-auto h-auto object-contain block print:max-w-full print:w-full ${compact ? 'max-w-4xl' : 'max-w-full'}`}
         />
       </div>
 

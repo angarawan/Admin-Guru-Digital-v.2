@@ -1325,12 +1325,12 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
                 {pembina.map((p, idx) => (
                   <div key={idx} className="shrink-0 space-y-0.5">
                     <div className="whitespace-nowrap">Pembina Ekstrakurikuler</div>
-                    <div className="relative h-12 print:h-11">
+                    <div className="relative h-10 print:h-9">
                       {p.signatureUrl && (
                         <img
                           src={p.signatureUrl}
                           alt={`TTD ${p.name}`}
-                          className="pointer-events-none select-none absolute left-1 -top-1.5 h-16 print:h-14 w-auto object-contain z-10"
+                          className="pointer-events-none select-none absolute left-2 print:left-1 -top-1 print:-top-0.5 h-16 print:h-[58px] w-auto object-contain z-10"
                         />
                       )}
                     </div>

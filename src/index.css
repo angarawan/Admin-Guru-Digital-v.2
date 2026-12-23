@@ -415,16 +415,65 @@
   }
 }
 
-/* Consistent 1-line space below every subheading AND below its content before the next subheading */
+/* Universal Kop Sekolah sizing (Portrait full width, Landscape proportional) & Title spacing across ALL reports */
+.report-document-tnr img[src*="kop_sekolah.png"],
+.printable-area img[src*="kop_sekolah.png"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: none !important;
+  height: auto !important;
+  object-fit: contain !important;
+  display: block !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  margin-bottom: 1.25em !important;
+}
+
+@media print {
+  .report-document-tnr .report-landscape-section img[src*="kop_sekolah.png"],
+  .printable-area .report-landscape-section img[src*="kop_sekolah.png"],
+  .report-document-tnr .landscape-section img[src*="kop_sekolah.png"],
+  .printable-area .landscape-section img[src*="kop_sekolah.png"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 48mm !important;
+    object-fit: contain !important;
+  }
+}
+
+/* 1 blank line after Title (keep multi-line stacked H2 titles tight together) */
+.report-document-tnr h2:not(td h2):not(th h2):not(.official-signature-block h2):not(.report-stacked-heading h2):not(:has(+ h2)) {
+  margin-bottom: 1.25em !important;
+}
+.report-document-tnr h2:has(+ h2) {
+  margin-bottom: 0.15em !important;
+}
+.report-document-tnr .report-title-block {
+  margin-top: 1.25em !important;
+  margin-bottom: 1.25em !important;
+}
+.report-document-tnr .report-stacked-heading {
+  margin-bottom: 1.25em !important;
+}
+
+/* Sub Judul -> Enter (tight!) -> Isi -> 1 blank line -> Sub Judul berikutnya */
 .report-document-tnr h3:not(td h3):not(th h3):not(.official-signature-block h3):not(.report-stacked-heading h3),
 .report-document-tnr h4:not(td h4):not(th h4):not(.official-signature-block h4):not(.report-stacked-heading h4) {
-  margin-bottom: 1em !important;
+  margin-bottom: 0.15em !important;
 }
-.report-document-tnr * + h3:not(td h3):not(th h3):not(.official-signature-block h3):not(.report-stacked-heading h3),
-.report-document-tnr * + h4:not(td h4):not(th h4):not(.official-signature-block h4):not(.report-stacked-heading h4) {
+.report-document-tnr * + h3:not(td h3):not(th h3):not(.official-signature-block h3):not(.report-stacked-heading h3):not(.report-sub-block > h3:first-child),
+.report-document-tnr * + h4:not(td h4):not(th h4):not(.official-signature-block h4):not(.report-stacked-heading h4):not(.report-sub-block > h4:first-child) {
   margin-top: 1.25em !important;
+}
+.report-document-tnr .report-sub-block > h3:first-child,
+.report-document-tnr .report-sub-block > h4:first-child {
+  margin-top: 0 !important;
+  margin-bottom: 0.15em !important;
 }
 .report-document-tnr .report-subheading-gap,
 .report-document-tnr .report-sub-block {
   margin-bottom: 1.25em !important;
+}
+.report-document-tnr .report-sub-block:last-child {
+  margin-bottom: 0 !important;
 }

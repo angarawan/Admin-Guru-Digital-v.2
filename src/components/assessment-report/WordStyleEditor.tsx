@@ -143,7 +143,7 @@ function renderSafeRichNodes(html: string): React.ReactNode {
     } else if (tag === 'ul') {
       props.className = 'list-disc list-outside pl-7 my-1 space-y-1';
     } else if (tag === 'h3' || tag === 'h2') {
-      props.className = 'font-bold text-slate-900 mt-4 mb-3 text-[12pt]';
+      props.className = 'font-bold text-slate-900 mt-5 mb-0.5 text-[12pt]';
     } else if (tag === 'p' || tag === 'div') {
       props.className = safeStyle.textAlign
         ? 'my-1 leading-relaxed'
@@ -542,7 +542,7 @@ export const WordStyleEditor: React.FC<WordStyleEditorProps> = ({
           onInput={emitChange}
           onKeyDown={handleKeyDown}
           onBlur={emitChange}
-          className="min-h-[360px] p-6 text-[12pt] leading-relaxed text-slate-900 text-justify focus:outline-hidden [&_ol]:list-decimal [&_ol]:list-outside [&_ol]:pl-7 [&_ol]:my-1 [&_ol_ol]:list-[lower-alpha] [&_ul]:list-disc [&_ul]:list-outside [&_ul]:pl-7 [&_ul]:my-1 [&_h3]:text-[12pt] [&_h3]:font-bold [&_h3]:mt-3 [&_h3]:mb-1 [&_li]:my-0.5 [&_li]:text-justify [&_p]:text-justify"
+          className="min-h-[360px] p-6 text-[12pt] leading-relaxed text-slate-900 text-justify focus:outline-hidden [&_ol]:list-decimal [&_ol]:list-outside [&_ol]:pl-7 [&_ol]:my-1 [&_ol_ol]:list-[lower-alpha] [&_ul]:list-disc [&_ul]:list-outside [&_ul]:pl-7 [&_ul]:my-1 [&_h3]:text-[12pt] [&_h3]:font-bold [&_h3]:mt-5 [&_h3]:mb-0.5 [&_li]:my-0.5 [&_li]:text-justify [&_p]:text-justify"
         />
         {!value.trim() && (
           <div className="px-6 pb-4 -mt-8 text-[12pt] text-slate-400 pointer-events-none">

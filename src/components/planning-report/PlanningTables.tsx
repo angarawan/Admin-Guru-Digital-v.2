@@ -68,17 +68,15 @@ const PlanningPrintHeader: React.FC<CommonPrintHeaderProps> = ({
 }) => {
   const schoolDisplay = formatSchoolName(settings.schoolName, 'SMA Negeri 1 Tejakula');
   return (
-    <div className={compact ? 'mb-2 space-y-1.5' : 'mb-2.5 space-y-2'}>
+    <div className={compact ? 'mb-4 space-y-3' : 'mb-5 space-y-3.5'}>
       {showKop && (
         <img
           src="/assets/kop_sekolah.png"
           alt={`Kop Sekolah ${schoolDisplay}`}
-          className={`w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block ${
-            compact ? 'print:max-h-[22mm]' : 'print:max-h-[28mm]'
-          }`}
+          className="w-full max-w-full print:max-w-full print:w-full mx-auto h-auto object-contain block"
         />
       )}
-      <div className="text-center space-y-0.5">
+      <div className="report-title-block text-center space-y-0.5">
         {titleLines.map((line, idx) => (
           <h2
             key={idx}
