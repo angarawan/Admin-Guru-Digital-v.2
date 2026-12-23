@@ -176,24 +176,25 @@ function SectionToolbarToggle({
   );
 }
 
-async function parseQuickFileToAttachment(
-  file: File
+async function parseQuickFilesToAttachment(
+  files: File[]
 ): Promise<UploadedSheetData | null> {
-  const lower = file.name.toLowerCase();
-  if (file.type === 'application/pdf' || lower.endsWith('.pdf')) {
-    const { renderPdfFileToImages } = await import(
-      '../assessment-report/pdfToImages'
-    );
-    const res = await renderPdfFileToImages(file, {
-      maxPages: 12,
+  if (files.length === 0) return null;
+  const { filesToVisualPages, isImageFile, isPdfFile, isSpreadsheetFile } = await import(
+    '../../utils/evidenceAttachments'
+  );
+  const visualFiles = files.filter((f) => isPdfFile(f) || isImageFile(f));
+  if (visualFiles.length > 0) {
+    const res = await filesToVisualPages(visualFiles, {
+      maxPagesPerPdf: 12,
       scale: 1.35,
       quality: 0.78,
     });
     if (res.pages.length === 0) return null;
     return {
       fileType: 'pdf',
-      fileName: file.name,
-      sheetName: 'PDF',
+      fileName: res.fileNames.join(', '),
+      sheetName: 'PDF/Foto',
       uploadedAt: new Date().toISOString(),
       rows: [],
       merges: [],
@@ -202,6 +203,8 @@ async function parseQuickFileToAttachment(
       totalPdfPages: res.totalPages,
     };
   }
+  const file = files.find((f) => isSpreadsheetFile(f)) || files[0];
+  if (!isSpreadsheetFile(file)) return null;
   const XLSX = await import('xlsx');
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: 'array' });
@@ -253,19 +256,20 @@ async function parseQuickFileToAttachment(
 const UploadMiniButton: React.FC<{
   label?: string;
   onUploaded: (data: UploadedSheetData) => void;
-}> = ({ label = 'Upload PDF / Excel', onUploaded }) => (
+}> = ({ label = 'Upload PDF / Foto / Excel', onUploaded }) => (
   <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer">
     <Upload className="w-3.5 h-3.5" />
     {label}
     <input
       type="file"
-      accept=".pdf,.xlsx,.xls,.csv"
+      accept=".pdf,image/*,.xlsx,.xls,.csv"
+      multiple
       className="hidden"
       onChange={async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
         try {
-          const parsed = await parseQuickFileToAttachment(file);
+          const parsed = await parseQuickFilesToAttachment(files);
           if (parsed) onUploaded(parsed);
         } catch {
           // ignore unreadable file silently
@@ -366,37 +370,20 @@ export const KalenderPendidikanSection: React.FC<{
               </div>
               <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
                 <Upload className="w-3.5 h-3.5" />
-                Upload PDF / Excel
+                Upload PDF / Foto / Excel
                 <input
                   type="file"
-                  accept=".pdf,.xlsx,.xls,.csv"
+                  accept=".pdf,image/*,.xlsx,.xls,.csv"
+                  multiple
                   className="hidden"
                   onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    const { renderPdfFileToImages } = await import(
-                      '../assessment-report/pdfToImages'
-                    );
-                    if (
-                      file.type === 'application/pdf' ||
-                      file.name.toLowerCase().endsWith('.pdf')
-                    ) {
-                      const res = await renderPdfFileToImages(file, {
-                        maxPages: 12,
-                        scale: 1.35,
-                        quality: 0.78,
-                      });
-                      onChangeAttachment({
-                        fileType: 'pdf',
-                        fileName: file.name,
-                        sheetName: 'PDF',
-                        uploadedAt: new Date().toISOString(),
-                        rows: [],
-                        merges: [],
-                        colCount: 0,
-                        pdfPages: res.pages,
-                        totalPdfPages: res.totalPages,
-                      });
+                    const files = Array.from(e.target.files || []);
+                    if (files.length === 0) return;
+                    try {
+                      const parsed = await parseQuickFilesToAttachment(files);
+                      if (parsed) onChangeAttachment(parsed);
+                    } catch {
+                      // ignore unreadable file silently
                     }
                     e.target.value = '';
                   }}
@@ -564,34 +551,20 @@ export const JadwalMengajarSection: React.FC<{
             </button>
             <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
-              Upload PDF / Excel Jadwal
+              Upload PDF / Foto / Excel
               <input
                 type="file"
-                accept=".pdf,.xlsx,.xls,.csv"
+                accept=".pdf,image/*,.xlsx,.xls,.csv"
+                multiple
                 className="hidden"
                 onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-                    const { renderPdfFileToImages } = await import(
-                      '../assessment-report/pdfToImages'
-                    );
-                    const res = await renderPdfFileToImages(file, {
-                      maxPages: 6,
-                      scale: 1.4,
-                      quality: 0.8,
-                    });
-                    onChangeAttachment({
-                      fileType: 'pdf',
-                      fileName: file.name,
-                      sheetName: 'PDF',
-                      uploadedAt: new Date().toISOString(),
-                      rows: [],
-                      merges: [],
-                      colCount: 0,
-                      pdfPages: res.pages,
-                      totalPdfPages: res.totalPages,
-                    });
+                  const files = Array.from(e.target.files || []);
+                  if (files.length === 0) return;
+                  try {
+                    const parsed = await parseQuickFilesToAttachment(files);
+                    if (parsed) onChangeAttachment(parsed);
+                  } catch {
+                    // ignore unreadable file silently
                   }
                   e.target.value = '';
                 }}

@@ -14,6 +14,7 @@ import { OfficialSignatureBlock } from '../ui/OfficialSignatureBlock';
 import { formatPersonName, formatSchoolName, formatSubjectTitle } from '../../utils/formatPersonName';
 import { formatIndoDate } from '../../utils/dateFormat';
 import { useConfirm } from '../../context/ConfirmContext';
+import { isImageFile, isPdfFile } from '../../utils/evidenceAttachments';
 
 export interface DocumentationPhotoItem {
   id: string;
@@ -89,11 +90,32 @@ export const DocumentationSection: React.FC<DocumentationSectionProps> = ({
       const additions: DocumentationPhotoItem[] = [];
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        if (!file.type.startsWith('image/')) {
+        const fallbackName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+        if (isPdfFile(file)) {
+          const { renderPdfFileToImages } = await import('./pdfToImages');
+          const res = await renderPdfFileToImages(file, {
+            maxPages: 12,
+            scale: 1.35,
+            quality: 0.78,
+          });
+          for (const pg of res.pages) {
+            additions.push({
+              id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              title:
+                res.pages.length > 1
+                  ? `${fallbackName} (Hal. ${pg.pageNumber})`
+                  : fallbackName || `Dokumen ${items.length + additions.length + 1}`,
+              caption: newCaption.trim(),
+              date: newDate || reportDate,
+              imageDataUrl: pg.dataUrl,
+            });
+          }
+          continue;
+        }
+        if (!isImageFile(file)) {
           continue;
         }
         const compressed = await compressImageToDataUrl(file);
-        const fallbackName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
         const chosenTitle =
           newTitle.trim() && files.length === 1
             ? newTitle.trim()
@@ -111,7 +133,7 @@ export const DocumentationSection: React.FC<DocumentationSectionProps> = ({
       }
 
       if (additions.length === 0) {
-        setErrorMsg('Pilih file gambar (JPG, PNG, atau WebP) yang valid.');
+        setErrorMsg('Pilih file gambar (JPG, PNG, WebP) atau PDF yang valid.');
       } else {
         onChange([...items, ...additions]);
         setNewTitle('');
@@ -214,7 +236,7 @@ export const DocumentationSection: React.FC<DocumentationSectionProps> = ({
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept="image/*,.pdf"
             multiple
             onChange={handleFilesSelected}
             className="hidden"
@@ -226,10 +248,10 @@ export const DocumentationSection: React.FC<DocumentationSectionProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-xs font-semibold shadow-2xs cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
-            {isUploading ? 'Memproses Foto...' : 'Upload Foto Dokumentasi'}
+            {isUploading ? 'Memproses...' : 'Upload Foto / PDF Dokumentasi'}
           </button>
           <span className="text-[11px] text-slate-500">
-            Bisa pilih beberapa foto sekaligus. Judul &amp; keterangan dapat diedit langsung pada setiap kartu foto.
+            Bisa pilih lebih dari 1 foto atau PDF sekaligus. Judul &amp; keterangan dapat diedit langsung pada setiap kartu.
           </span>
         </div>
 

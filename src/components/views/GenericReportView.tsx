@@ -139,11 +139,11 @@ export const GenericReportView: React.FC<GenericReportViewProps> = ({
         @media print {
           @page landscape_page {
             size: A4 landscape;
-            margin: 1.2cm 1.2cm;
+            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
           @page portrait_page {
             size: A4 portrait;
-            margin: 1.2cm 1.5cm;
+            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
           .report-landscape-section {
             page: landscape_page;

@@ -31,6 +31,12 @@ import {
   UploadedSheetData,
 } from '../assessment-report/SpreadsheetUploadSection';
 import {
+  filesToVisualPages,
+  isImageFile,
+  isPdfFile,
+  isSpreadsheetFile,
+} from '../../utils/evidenceAttachments';
+import {
   EkskulProgramReport,
   ExtracurricularProgramState,
   PROGRAM_TABS,
@@ -276,21 +282,43 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
   };
 
   const handleUploadPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'));
+    const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
     try {
       const additions: EkskulPhotoItem[] = [];
       for (const f of files) {
-        const dataUrl = await compressImage(f);
-        additions.push({
-          id: `eksp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          title: f.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' '),
-          imageDataUrl: dataUrl,
-        });
+        const fallbackName = f.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+        if (isPdfFile(f)) {
+          const { renderPdfFileToImages } = await import('../assessment-report/pdfToImages');
+          const res = await renderPdfFileToImages(f, {
+            maxPages: 12,
+            scale: 1.35,
+            quality: 0.78,
+          });
+          for (const pg of res.pages) {
+            additions.push({
+              id: `eksp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              title:
+                res.pages.length > 1 ? `${fallbackName} (Hal. ${pg.pageNumber})` : fallbackName,
+              imageDataUrl: pg.dataUrl,
+            });
+          }
+          continue;
+        }
+        if (isImageFile(f)) {
+          const dataUrl = await compressImage(f);
+          additions.push({
+            id: `eksp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            title: fallbackName,
+            imageDataUrl: dataUrl,
+          });
+        }
       }
-      updateState({ photos: [...state.photos, ...additions] });
+      if (additions.length > 0) {
+        updateState({ photos: [...state.photos, ...additions] });
+      }
     } catch {
-      setWarning('Gagal memproses foto dokumentasi.');
+      setWarning('Gagal memproses file dokumentasi.');
     } finally {
       if (photoInputRef.current) photoInputRef.current.value = '';
     }
@@ -338,11 +366,11 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
         @media print {
           @page portrait_page {
             size: A4 portrait;
-            margin: 1.3cm 1.6cm;
+            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
           @page landscape_page {
             size: A4 landscape;
-            margin: 1.1cm 1.2cm;
+            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
           .report-portrait-section {
             page: portrait_page;
@@ -754,39 +782,69 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
                     </button>
                   </div>
                   <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer">
-                    <Upload className="w-3.5 h-3.5" /> Upload PDF / Excel
+                    <Upload className="w-3.5 h-3.5" /> Upload PDF / Foto / Excel
                     <input
                       type="file"
-                      accept=".pdf,.xlsx,.xls,.csv"
+                      accept=".pdf,image/*,.xlsx,.xls,.csv"
+                      multiple
                       className="hidden"
                       onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        if (
-                          file.type === 'application/pdf' ||
-                          file.name.toLowerCase().endsWith('.pdf')
-                        ) {
-                          const { renderPdfFileToImages } = await import(
-                            '../assessment-report/pdfToImages'
-                          );
-                          const res = await renderPdfFileToImages(file, {
-                            maxPages: 10,
+                        const files = Array.from(e.target.files || []);
+                        if (files.length === 0) return;
+                        const visualFiles = files.filter((f) => isPdfFile(f) || isImageFile(f));
+                        if (visualFiles.length > 0) {
+                          const res = await filesToVisualPages(visualFiles, {
+                            maxPagesPerPdf: 10,
                             scale: 1.35,
                             quality: 0.78,
                           });
-                          updateState({
-                            attendanceAttachment: {
-                              fileType: 'pdf',
-                              fileName: file.name,
-                              sheetName: 'PDF',
-                              uploadedAt: new Date().toISOString(),
-                              rows: [],
-                              merges: [],
-                              colCount: 0,
-                              pdfPages: res.pages,
-                              totalPdfPages: res.totalPages,
-                            },
-                          });
+                          if (res.pages.length > 0) {
+                            updateState({
+                              attendanceAttachment: {
+                                fileType: 'pdf',
+                                fileName: res.fileNames.join(', '),
+                                sheetName: 'PDF/Foto',
+                                uploadedAt: new Date().toISOString(),
+                                rows: [],
+                                merges: [],
+                                colCount: 0,
+                                pdfPages: res.pages,
+                                totalPdfPages: res.totalPages,
+                              },
+                            });
+                          }
+                        } else {
+                          const sheetFile = files.find((f) => isSpreadsheetFile(f));
+                          if (sheetFile) {
+                            const XLSX = await import('xlsx');
+                            const buf = await sheetFile.arrayBuffer();
+                            const wb = XLSX.read(buf, { type: 'array' });
+                            const sheetName = wb.SheetNames[0];
+                            if (sheetName) {
+                              const ws = wb.Sheets[sheetName];
+                              const rawRows = XLSX.utils.sheet_to_json<(string | number | boolean | null)[]>(ws, {
+                                header: 1,
+                                defval: '',
+                                raw: false,
+                              });
+                              const rows = rawRows.slice(0, 200).map((r) =>
+                                Array.from({ length: Math.min(r.length, 50) }, (_, ci) => String(r[ci] ?? ''))
+                              );
+                              const colCount = rows.reduce((mx, r) => Math.max(mx, r.length), 0);
+                              updateState({
+                                attendanceAttachment: {
+                                  fileType: 'excel',
+                                  fileName: sheetFile.name,
+                                  sheetName,
+                                  allSheetNames: wb.SheetNames,
+                                  uploadedAt: new Date().toISOString(),
+                                  rows,
+                                  merges: [],
+                                  colCount,
+                                },
+                              });
+                            }
+                          }
                         }
                         e.target.value = '';
                       }}
@@ -918,7 +976,7 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
                   <input
                     ref={photoInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/*,.pdf"
                     multiple
                     className="hidden"
                     onChange={handleUploadPhotos}
@@ -929,7 +987,7 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    Upload Foto Kegiatan
+                    Upload Foto / PDF Kegiatan
                   </button>
                 </div>
               </div>

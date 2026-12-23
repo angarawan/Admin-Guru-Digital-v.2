@@ -19,6 +19,7 @@ import { ReportCoverPage } from '../assessment-report/ReportCoverPage';
 import { renderPdfFileToImages, RenderedPdfPage } from '../assessment-report/pdfToImages';
 
 interface CertificateAttachment {
+  id?: string;
   fileType: 'pdf' | 'image';
   fileName: string;
   imageDataUrl?: string;
@@ -35,6 +36,7 @@ interface SelfDevState {
   tindakLanjut: string;
   buktiPengantar: string;
   sertifikat: CertificateAttachment | null;
+  sertifikatList?: CertificateAttachment[];
   penutup: string;
 }
 
@@ -51,15 +53,31 @@ const DEFAULT_SELF_DEV: SelfDevState = {
   buktiPengantar:
     'Berikut Sertifikat sebagai bukti dukung saya dalam mengikuti Pengembangan Diri:',
   sertifikat: null,
+  sertifikatList: [],
   penutup:
     'Demikian laporan ini saya buat sebagai pertanggung jawaban saya atas tugas yang diberikan. Saya tidak lupa mohon maaf atas segala kekurangannya dan terima kasih atas dukungan dari berbagai pihak. Semoga bermanfaat.',
 };
+
+function getCertificateList(state: SelfDevState): CertificateAttachment[] {
+  if (Array.isArray(state.sertifikatList) && state.sertifikatList.length > 0) {
+    return state.sertifikatList;
+  }
+  if (state.sertifikat) {
+    return [{ id: 'legacy-cert', ...state.sertifikat }];
+  }
+  return [];
+}
 
 function loadSelfDevState(): SelfDevState {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.SELF_DEV_REPORT);
     if (!raw) return { ...DEFAULT_SELF_DEV };
-    return { ...DEFAULT_SELF_DEV, ...(JSON.parse(raw) as Partial<SelfDevState>) };
+    const parsed = JSON.parse(raw) as Partial<SelfDevState>;
+    const merged: SelfDevState = { ...DEFAULT_SELF_DEV, ...parsed };
+    if ((!merged.sertifikatList || merged.sertifikatList.length === 0) && merged.sertifikat) {
+      merged.sertifikatList = [{ id: 'legacy-cert', ...merged.sertifikat }];
+    }
+    return merged;
   } catch {
     return { ...DEFAULT_SELF_DEV };
   }
@@ -132,49 +150,67 @@ export const SelfDevelopmentReportView: React.FC<SelfDevelopmentReportViewProps>
     });
   };
 
+  const certList = getCertificateList(state);
+
   const handleUploadCertificate = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
     setWarning(null);
     setIsProcessing(true);
     try {
-      const lower = file.name.toLowerCase();
-      if (file.type === 'application/pdf' || lower.endsWith('.pdf')) {
-        const res = await renderPdfFileToImages(file, {
-          maxPages: 6,
-          scale: 1.45,
-          quality: 0.82,
-        });
-        if (res.pages.length === 0) {
-          setWarning('File PDF sertifikat tidak memiliki halaman yang dapat dibaca.');
-          return;
-        }
-        updateState({
-          sertifikat: {
-            fileType: 'pdf',
-            fileName: file.name,
-            pdfPages: res.pages,
-            totalPdfPages: res.totalPages,
-          },
-        });
-      } else if (file.type.startsWith('image/')) {
-        const dataUrl = await compressImage(file);
-        updateState({
-          sertifikat: {
+      const additions: CertificateAttachment[] = [];
+      for (const file of files) {
+        const lower = file.name.toLowerCase();
+        if (file.type === 'application/pdf' || lower.endsWith('.pdf')) {
+          const res = await renderPdfFileToImages(file, {
+            maxPages: 8,
+            scale: 1.4,
+            quality: 0.8,
+          });
+          if (res.pages.length > 0) {
+            additions.push({
+              id: `cert-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              fileType: 'pdf',
+              fileName: file.name,
+              pdfPages: res.pages,
+              totalPdfPages: res.totalPages,
+            });
+          }
+        } else if (file.type.startsWith('image/')) {
+          const dataUrl = await compressImage(file);
+          additions.push({
+            id: `cert-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             fileType: 'image',
             fileName: file.name,
             imageDataUrl: dataUrl,
-          },
-        });
-      } else {
-        setWarning('Pilih file sertifikat berformat PDF, JPG, PNG, atau WebP.');
+          });
+        }
       }
+
+      if (additions.length === 0) {
+        setWarning('Pilih file sertifikat/bukti berformat PDF, JPG, PNG, atau WebP.');
+        return;
+      }
+
+      const nextList = [...certList, ...additions];
+      updateState({
+        sertifikatList: nextList,
+        sertifikat: nextList[0] || null,
+      });
     } catch {
-      setWarning('Gagal memproses file sertifikat. Coba gunakan ukuran file yang lebih kecil.');
+      setWarning('Gagal memproses file bukti dukung. Coba gunakan ukuran file yang lebih kecil.');
     } finally {
       setIsProcessing(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
+  };
+
+  const handleRemoveCertificate = (idx: number) => {
+    const nextList = certList.filter((_, i) => i !== idx);
+    updateState({
+      sertifikatList: nextList,
+      sertifikat: nextList[0] || null,
+    });
   };
 
   const handleReset = async () => {
@@ -204,7 +240,7 @@ export const SelfDevelopmentReportView: React.FC<SelfDevelopmentReportViewProps>
         @media print {
           @page portrait_page {
             size: A4 portrait;
-            margin: 1.4cm 1.8cm;
+            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
           .report-portrait-section {
             page: portrait_page;
@@ -449,12 +485,12 @@ export const SelfDevelopmentReportView: React.FC<SelfDevelopmentReportViewProps>
 
                 <div className="print:hidden mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 font-sans">
                   <div className="text-xs text-slate-700">
-                    {state.sertifikat ? (
+                    {certList.length > 0 ? (
                       <span>
-                        Sertifikat aktif: <strong>{state.sertifikat.fileName}</strong>
+                        Total bukti dukung: <strong>{certList.length} file</strong> (bisa tambah lebih dari 1 foto/PDF).
                       </span>
                     ) : (
-                      <span>Unggah sertifikat berformat PDF, JPG, PNG, atau WebP.</span>
+                      <span>Unggah 1 atau lebih sertifikat/bukti berformat PDF, JPG, PNG, atau WebP.</span>
                     )}
                   </div>
                   <div className="flex items-center gap-2">
@@ -462,6 +498,7 @@ export const SelfDevelopmentReportView: React.FC<SelfDevelopmentReportViewProps>
                       ref={fileInputRef}
                       type="file"
                       accept=".pdf,image/*"
+                      multiple
                       className="hidden"
                       onChange={handleUploadCertificate}
                     />
@@ -474,50 +511,67 @@ export const SelfDevelopmentReportView: React.FC<SelfDevelopmentReportViewProps>
                       <Upload className="w-3.5 h-3.5" />
                       {isProcessing
                         ? 'Memproses...'
-                        : state.sertifikat
-                        ? 'Ganti Sertifikat'
-                        : 'Upload Sertifikat (PDF / Gambar)'}
+                        : certList.length > 0
+                        ? 'Tambah Bukti (PDF / Foto)'
+                        : 'Upload Bukti (PDF / Foto)'}
                     </button>
-                    {state.sertifikat && (
+                    {certList.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => updateState({ sertifikat: null })}
+                        onClick={() => updateState({ sertifikat: null, sertifikatList: [] })}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                        Hapus
+                        Hapus Semua
                       </button>
                     )}
                   </div>
                 </div>
 
-                <div className="mt-3">
-                  {state.sertifikat?.fileType === 'pdf' && state.sertifikat.pdfPages ? (
-                    <div className="space-y-4">
-                      {state.sertifikat.pdfPages.map((pg) => (
-                        <div
-                          key={pg.pageNumber}
-                          className="border border-slate-300 print:border-none rounded overflow-hidden break-inside-avoid"
-                        >
-                          <img
-                            src={pg.dataUrl}
-                            alt={`Sertifikat halaman ${pg.pageNumber}`}
-                            className="w-full h-auto block mx-auto"
-                          />
+                <div className="mt-3 space-y-4">
+                  {certList.length > 0 ? (
+                    certList.map((cert, certIdx) => (
+                      <div
+                        key={cert.id || `${cert.fileName}-${certIdx}`}
+                        className="border border-slate-300 print:border-none rounded-lg overflow-hidden bg-white break-inside-avoid"
+                      >
+                        <div className="print:hidden px-3 py-1.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-2 font-sans">
+                          <span className="text-[11px] font-semibold text-slate-700 truncate">
+                            {certIdx + 1}. {cert.fileName}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveCertificate(certIdx)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            Hapus
+                          </button>
                         </div>
-                      ))}
-                    </div>
-                  ) : state.sertifikat?.fileType === 'image' && state.sertifikat.imageDataUrl ? (
-                    <div className="border border-slate-300 print:border-none rounded overflow-hidden break-inside-avoid">
-                      <img
-                        src={state.sertifikat.imageDataUrl}
-                        alt={state.sertifikat.fileName}
-                        className="w-full h-auto max-h-[650px] object-contain mx-auto"
-                      />
-                    </div>
+                        {cert.fileType === 'pdf' && cert.pdfPages ? (
+                          <div className="space-y-3 print:space-y-2">
+                            {cert.pdfPages.map((pg) => (
+                              <div key={pg.pageNumber} className="break-inside-avoid">
+                                <img
+                                  src={pg.dataUrl}
+                                  alt={`${cert.fileName} halaman ${pg.pageNumber}`}
+                                  className="w-full h-auto max-h-[225mm] object-contain block mx-auto"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        ) : cert.imageDataUrl ? (
+                          <img
+                            src={cert.imageDataUrl}
+                            alt={cert.fileName}
+                            className="w-full h-auto max-h-[225mm] object-contain mx-auto block"
+                          />
+                        ) : null}
+                      </div>
+                    ))
                   ) : (
                     <div className="p-10 text-center border-2 border-dashed border-slate-300 rounded-xl bg-slate-50/50 text-slate-500 text-[12pt]">
-                      Belum ada sertifikat yang diunggah.
+                      Belum ada sertifikat / bukti dukung yang diunggah.
                     </div>
                   )}
                 </div>

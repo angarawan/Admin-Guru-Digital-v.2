@@ -30,6 +30,12 @@ import {
   SpreadsheetUploadSection,
   UploadedSheetData,
 } from '../assessment-report/SpreadsheetUploadSection';
+import {
+  filesToVisualPages,
+  isImageFile,
+  isPdfFile,
+  isSpreadsheetFile,
+} from '../../utils/evidenceAttachments';
 
 interface DevelopmentRow {
   id: string;
@@ -217,22 +223,42 @@ const HomeroomPhotoSection: React.FC<PhotoGridSectionProps> = ({
   const [busy, setBusy] = useState(false);
 
   const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []).filter((f) =>
-      f.type.startsWith('image/')
-    );
+    const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
     setBusy(true);
     try {
       const additions: HomeroomPhotoItem[] = [];
       for (const file of files) {
-        const dataUrl = await compressImage(file);
-        additions.push({
-          id: `hrp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          title: file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' '),
-          imageDataUrl: dataUrl,
-        });
+        const fallbackName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+        if (isPdfFile(file)) {
+          const { renderPdfFileToImages } = await import('../assessment-report/pdfToImages');
+          const res = await renderPdfFileToImages(file, {
+            maxPages: 12,
+            scale: 1.35,
+            quality: 0.78,
+          });
+          for (const pg of res.pages) {
+            additions.push({
+              id: `hrp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              title:
+                res.pages.length > 1 ? `${fallbackName} (Hal. ${pg.pageNumber})` : fallbackName,
+              imageDataUrl: pg.dataUrl,
+            });
+          }
+          continue;
+        }
+        if (isImageFile(file)) {
+          const dataUrl = await compressImage(file);
+          additions.push({
+            id: `hrp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            title: fallbackName,
+            imageDataUrl: dataUrl,
+          });
+        }
       }
-      onChange([...photos, ...additions]);
+      if (additions.length > 0) {
+        onChange([...photos, ...additions]);
+      }
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = '';
@@ -256,7 +282,7 @@ const HomeroomPhotoSection: React.FC<PhotoGridSectionProps> = ({
           <input
             ref={inputRef}
             type="file"
-            accept="image/*"
+            accept="image/*,.pdf"
             multiple
             className="hidden"
             onChange={handleFiles}
@@ -268,7 +294,7 @@ const HomeroomPhotoSection: React.FC<PhotoGridSectionProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
           >
             <Upload className="w-3.5 h-3.5" />
-            {busy ? 'Memproses...' : 'Upload Foto / Poster'}
+            {busy ? 'Memproses...' : 'Upload Foto / PDF / Poster'}
           </button>
         </div>
       </div>
@@ -487,11 +513,11 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
         @media print {
           @page landscape_page {
             size: A4 landscape;
-            margin: 1.1cm 1.1cm;
+            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
           @page portrait_page {
             size: A4 portrait;
-            margin: 1.2cm 1.4cm;
+            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
           .report-portrait-section {
             page: portrait_page;
@@ -722,39 +748,69 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
                 </span>
                 <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
                   <Upload className="w-3.5 h-3.5" />
-                  Upload PDF / Excel Sendiri
+                  Upload PDF / Foto / Excel
                   <input
                     type="file"
-                    accept=".pdf,.xlsx,.xls,.csv"
+                    accept=".pdf,image/*,.xlsx,.xls,.csv"
+                    multiple
                     className="hidden"
                     onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      if (
-                        file.type === 'application/pdf' ||
-                        file.name.toLowerCase().endsWith('.pdf')
-                      ) {
-                        const { renderPdfFileToImages } = await import(
-                          '../assessment-report/pdfToImages'
-                        );
-                        const res = await renderPdfFileToImages(file, {
-                          maxPages: 12,
+                      const files = Array.from(e.target.files || []);
+                      if (files.length === 0) return;
+                      const visualFiles = files.filter((f) => isPdfFile(f) || isImageFile(f));
+                      if (visualFiles.length > 0) {
+                        const res = await filesToVisualPages(visualFiles, {
+                          maxPagesPerPdf: 12,
                           scale: 1.35,
                           quality: 0.78,
                         });
-                        updateState({
-                          attendanceAttachment: {
-                            fileType: 'pdf',
-                            fileName: file.name,
-                            sheetName: 'PDF',
-                            uploadedAt: new Date().toISOString(),
-                            rows: [],
-                            merges: [],
-                            colCount: 0,
-                            pdfPages: res.pages,
-                            totalPdfPages: res.totalPages,
-                          },
-                        });
+                        if (res.pages.length > 0) {
+                          updateState({
+                            attendanceAttachment: {
+                              fileType: 'pdf',
+                              fileName: res.fileNames.join(', '),
+                              sheetName: 'PDF/Foto',
+                              uploadedAt: new Date().toISOString(),
+                              rows: [],
+                              merges: [],
+                              colCount: 0,
+                              pdfPages: res.pages,
+                              totalPdfPages: res.totalPages,
+                            },
+                          });
+                        }
+                      } else {
+                        const sheetFile = files.find((f) => isSpreadsheetFile(f));
+                        if (sheetFile) {
+                          const XLSX = await import('xlsx');
+                          const buf = await sheetFile.arrayBuffer();
+                          const wb = XLSX.read(buf, { type: 'array' });
+                          const sheetName = wb.SheetNames[0];
+                          if (sheetName) {
+                            const ws = wb.Sheets[sheetName];
+                            const rawRows = XLSX.utils.sheet_to_json<(string | number | boolean | null)[]>(ws, {
+                              header: 1,
+                              defval: '',
+                              raw: false,
+                            });
+                            const rows = rawRows.slice(0, 200).map((r) =>
+                              Array.from({ length: Math.min(r.length, 50) }, (_, ci) => String(r[ci] ?? ''))
+                            );
+                            const colCount = rows.reduce((mx, r) => Math.max(mx, r.length), 0);
+                            updateState({
+                              attendanceAttachment: {
+                                fileType: 'excel',
+                                fileName: sheetFile.name,
+                                sheetName,
+                                allSheetNames: wb.SheetNames,
+                                uploadedAt: new Date().toISOString(),
+                                rows,
+                                merges: [],
+                                colCount,
+                              },
+                            });
+                          }
+                        }
                       }
                       e.target.value = '';
                     }}

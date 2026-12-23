@@ -950,7 +950,7 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
         @media print {
           @page {
             size: A4 landscape;
-            margin: 1cm 1cm;
+            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
         }
       `}</style>

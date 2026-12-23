@@ -279,11 +279,11 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
         @media print {
           @page portrait_page {
             size: A4 portrait;
-            margin: 1.8cm 2cm;
+            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
           @page landscape_page {
             size: A4 landscape;
-            margin: 1cm 1cm;
+            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
           .report-portrait-section {
             page: portrait_page;

@@ -19,6 +19,12 @@ import {
 } from '../../utils/formatPersonName';
 import { useConfirm } from '../../context/ConfirmContext';
 import { renderPdfFileToImages, RenderedPdfPage } from './pdfToImages';
+import {
+  filesToVisualPages,
+  isImageFile,
+  isPdfFile,
+  isSpreadsheetFile,
+} from '../../utils/evidenceAttachments';
 
 export type SpreadsheetSectionKey =
   | 'kisi_kisi'
@@ -438,48 +444,76 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
     XLSX.writeFile(wb, fileName);
   };
 
+  const appendModeRef = useRef(false);
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    const isAppend = appendModeRef.current;
+    appendModeRef.current = false;
+
     setUploadError(null);
     setUploadNotice(null);
     setIsProcessing(true);
 
     try {
-      const lowerName = file.name.toLowerCase();
-      const isPdf = file.type === 'application/pdf' || lowerName.endsWith('.pdf');
+      const visualFiles = files.filter((f) => isPdfFile(f) || isImageFile(f));
+      const sheetFiles = files.filter((f) => isSpreadsheetFile(f));
 
-      if (isPdf) {
+      if (visualFiles.length > 0) {
         if (!allowPdf) {
           setUploadError('Bagian ini menerima file Excel (.xlsx, .xls) atau CSV.');
           return;
         }
-        const { pages, totalPages, truncated } = await renderPdfFileToImages(file, {
-          maxPages: 16,
+        const existingPages =
+          isAppend && data?.fileType === 'pdf' && Array.isArray(data.pdfPages)
+            ? data.pdfPages
+            : [];
+        const res = await filesToVisualPages(visualFiles, {
+          maxPagesPerPdf: 16,
           scale: 1.4,
           quality: 0.8,
+          startPageNumber: existingPages.length + 1,
         });
-        if (pages.length === 0) {
-          setUploadError('File PDF tidak memiliki halaman yang dapat dibaca.');
+        if (res.pages.length === 0) {
+          setUploadError('File PDF atau foto tidak memiliki halaman yang dapat dibaca.');
           return;
         }
+        const combinedPages = [...existingPages, ...res.pages];
+        const existingTotal =
+          isAppend && data?.fileType === 'pdf' ? data.totalPdfPages || existingPages.length : 0;
+        const combinedName =
+          isAppend && data?.fileType === 'pdf'
+            ? `${data.fileName}, ${res.fileNames.join(', ')}`
+            : res.fileNames.join(', ');
+
         setCachedWorkbook(null);
         setCachedFileName('');
         onChange({
           fileType: 'pdf',
-          fileName: file.name,
-          sheetName: 'PDF',
+          fileName: combinedName,
+          sheetName: 'PDF/Foto',
           uploadedAt: new Date().toISOString(),
           rows: [],
           merges: [],
           colCount: 0,
-          pdfPages: pages,
-          totalPdfPages: totalPages,
+          pdfPages: combinedPages,
+          totalPdfPages: existingTotal + res.totalPages,
         });
         setUploadNotice(
-          truncated
-            ? `Berhasil memuat "${file.name}" (${pages.length} dari ${totalPages} halaman pertama).`
-            : `Berhasil memuat PDF "${file.name}" (${pages.length} halaman).`
+          res.truncated
+            ? `Berhasil memuat ${res.fileNames.length} file (sebagian halaman PDF dipotong, total tampil ${combinedPages.length} halaman).`
+            : `Berhasil memuat ${res.fileNames.length} file (${combinedPages.length} halaman/foto total).`
+        );
+        return;
+      }
+
+      const file = sheetFiles[0] || files[0];
+      if (!isSpreadsheetFile(file)) {
+        setUploadError(
+          allowPdf
+            ? 'Pilih file berformat PDF, gambar (JPG/PNG/WebP), Excel (.xlsx/.xls), atau CSV.'
+            : 'Bagian ini menerima file Excel (.xlsx, .xls) atau CSV.'
         );
         return;
       }
@@ -508,7 +542,7 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
     } catch {
       setUploadError(
         allowPdf
-          ? 'Gagal membaca file. Pastikan file berformat PDF, .xlsx, .xls, atau .csv yang valid.'
+          ? 'Gagal membaca file. Pastikan file berformat PDF, gambar, .xlsx, .xls, atau .csv yang valid.'
           : 'Gagal membaca file. Pastikan file berformat .xlsx, .xls, atau .csv yang valid.'
       );
     } finally {
@@ -517,6 +551,22 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
         fileInputRef.current.value = '';
       }
     }
+  };
+
+  const handleRemoveVisualPage = (pageIndex: number) => {
+    if (!data || !data.pdfPages) return;
+    const nextPages = data.pdfPages
+      .filter((_, idx) => idx !== pageIndex)
+      .map((pg, idx) => ({ ...pg, pageNumber: idx + 1 }));
+    if (nextPages.length === 0) {
+      onChange(null);
+      return;
+    }
+    onChange({
+      ...data,
+      pdfPages: nextPages,
+      totalPdfPages: nextPages.length,
+    });
   };
 
   const handleSwitchSheet = (sheetName: string) => {
@@ -627,14 +677,18 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
             <input
               ref={fileInputRef}
               type="file"
-              accept={allowPdf ? '.pdf,.xlsx,.xls,.csv' : '.xlsx,.xls,.csv'}
+              accept={allowPdf ? '.pdf,image/*,.xlsx,.xls,.csv' : '.xlsx,.xls,.csv'}
+              multiple={Boolean(allowPdf)}
               onChange={handleFileChange}
               className="hidden"
             />
             <button
               type="button"
               disabled={isProcessing}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => {
+                appendModeRef.current = false;
+                fileInputRef.current?.click();
+              }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold shadow-2xs cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
@@ -642,12 +696,27 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
                 ? 'Memproses File...'
                 : data
                 ? allowPdf
-                  ? 'Ganti PDF / Excel'
+                  ? 'Ganti File'
                   : 'Ganti File Excel'
                 : allowPdf
-                ? 'Upload PDF / Excel'
+                ? 'Upload PDF / Foto / Excel'
                 : 'Upload Spreadsheet'}
             </button>
+
+            {allowPdf && isPdfData && (
+              <button
+                type="button"
+                disabled={isProcessing}
+                onClick={() => {
+                  appendModeRef.current = true;
+                  fileInputRef.current?.click();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-xs font-semibold shadow-2xs cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Tambah PDF / Foto
+              </button>
+            )}
 
             {data && (
               <button
@@ -868,18 +937,29 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
         <div className="space-y-4 print:space-y-0">
           {data.pdfPages.map((pg, idx) => (
             <div
-              key={pg.pageNumber}
+              key={`${pg.pageNumber}-${idx}`}
               className={`border border-slate-300 print:border-none rounded-lg overflow-hidden bg-white ${
                 idx > 0 ? 'print:break-before-page' : ''
               }`}
             >
-              <div className="print:hidden px-3 py-1 bg-slate-100 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
-                Halaman {pg.pageNumber} dari {data.totalPdfPages || data.pdfPages?.length}
+              <div className="print:hidden px-3 py-1 bg-slate-100 border-b border-slate-200 text-[11px] font-semibold text-slate-600 flex items-center justify-between gap-2">
+                <span>
+                  Halaman {pg.pageNumber} dari {data.totalPdfPages || data.pdfPages?.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveVisualPage(idx)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  title="Hapus halaman ini"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  Hapus
+                </button>
               </div>
               <img
                 src={pg.dataUrl}
                 alt={`Halaman ${pg.pageNumber} - ${data.fileName}`}
-                className="w-full max-w-full h-auto print:max-h-[175mm] object-contain block mx-auto"
+                className="w-full max-w-full h-auto print:max-h-[145mm] object-contain block mx-auto"
               />
             </div>
           ))}

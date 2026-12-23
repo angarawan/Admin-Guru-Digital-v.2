@@ -32,6 +32,7 @@ import { Modal } from '../ui/Modal';
 import { SignaturePad } from '../ui/SignaturePad';
 import { useConfirm } from '../../context/ConfirmContext';
 import { formatPersonName } from '../../utils/formatPersonName';
+import { parsePhotoList, serializePhotoList } from '../../utils/evidenceAttachments';
 
 interface MentoringJournalViewProps {
   journals: MentoringJournal[];
@@ -157,20 +158,17 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
     });
   };
 
-  // Process and stamp documentation photo with GPS watermark
-  const handleCaptureImage = async (file: File) => {
-    if (!file) return;
-    setIsProcessingPhoto(true);
-    setGpsErrorMsg(null);
-
-    try {
-      const gps = await getGpsLocation();
-
+  const stampSingleImage = async (
+    file: File,
+    gps: { latitude: number; longitude: number; accuracy: number } | null,
+    maxDim: number,
+    quality: number
+  ): Promise<string> => {
+    return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = (e) => {
         const img = new Image();
         img.onload = () => {
-          const maxDim = 1200;
           let w = img.width;
           let h = img.height;
           if (w > maxDim || h > maxDim) {
@@ -188,22 +186,19 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
           canvas.height = h;
           const ctx = canvas.getContext('2d');
           if (!ctx) {
-            setIsProcessingPhoto(false);
+            reject(new Error('Canvas context unavailable'));
             return;
           }
 
-          // Render captured photo
           ctx.drawImage(img, 0, 0, w, h);
 
-          // Render sleek bottom banner for authentic GPS watermark
-          const bannerHeight = Math.max(74, Math.round(h * 0.16));
+          const bannerHeight = Math.max(66, Math.round(h * 0.16));
           const gradient = ctx.createLinearGradient(0, h - bannerHeight, 0, h);
           gradient.addColorStop(0, 'rgba(15, 23, 42, 0.78)');
           gradient.addColorStop(1, 'rgba(15, 23, 42, 0.96)');
           ctx.fillStyle = gradient;
           ctx.fillRect(0, h - bannerHeight, w, bannerHeight);
 
-          // Accent top border
           ctx.strokeStyle = '#38bdf8';
           ctx.lineWidth = 3;
           ctx.beginPath();
@@ -211,14 +206,13 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
           ctx.lineTo(w, h - bannerHeight);
           ctx.stroke();
 
-          // Text metrics
-          const baseSize = Math.max(12, Math.round(w * 0.024));
+          const baseSize = Math.max(11, Math.round(w * 0.024));
           ctx.font = `bold ${baseSize}px sans-serif`;
           ctx.fillStyle = '#38bdf8';
           const title = gps ? '📍 DOKUMENTASI TERVERIFIKASI GPS' : '📷 DOKUMENTASI PENDAMPINGAN';
           ctx.fillText(title, 16, h - bannerHeight + baseSize + 6);
 
-          ctx.font = `normal ${Math.max(10, Math.round(baseSize * 0.85))}px monospace`;
+          ctx.font = `normal ${Math.max(9, Math.round(baseSize * 0.85))}px monospace`;
           ctx.fillStyle = '#f8fafc';
           const nowStr = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'medium' });
           const gpsText = gps
@@ -226,36 +220,70 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
             : 'GPS: Lokasi Manual (Izin Dinonaktifkan)';
           ctx.fillText(`${nowStr} · ${gpsText}`, 16, h - bannerHeight + baseSize * 2 + 10);
 
-          ctx.font = `normal ${Math.max(10, Math.round(baseSize * 0.82))}px sans-serif`;
+          ctx.font = `normal ${Math.max(9, Math.round(baseSize * 0.82))}px sans-serif`;
           ctx.fillStyle = '#cbd5e1';
           const selectedStudent = students.find((s) => s.id === formData.studentId);
           const studentDisplayName = selectedStudent?.name || formData.studentName || 'Siswa';
           const teacherDisplayName = formData.mentorTeacher || settings.teacherName;
           ctx.fillText(`Guru: ${teacherDisplayName} | Murid: ${studentDisplayName}`, 16, h - bannerHeight + baseSize * 3 + 14);
 
-          const stampedBase64 = canvas.toDataURL('image/jpeg', 0.85);
-
-          setFormData((prev) => ({
-            ...prev,
-            documentationPhoto: stampedBase64,
-            gpsCoordinates: gps
-              ? {
-                  latitude: gps.latitude,
-                  longitude: gps.longitude,
-                  accuracy: gps.accuracy,
-                  timestamp: new Date().toISOString(),
-                }
-              : undefined,
-          }));
-          setIsProcessingPhoto(false);
+          resolve(canvas.toDataURL('image/jpeg', quality));
         };
+        img.onerror = () => reject(new Error('Gagal memuat gambar'));
         img.src = e.target?.result as string;
       };
+      reader.onerror = () => reject(new Error('Gagal membaca file'));
       reader.readAsDataURL(file);
+    });
+  };
+
+  // Process and stamp one or more documentation photos with GPS watermark
+  const handleCaptureImages = async (files: File[]) => {
+    const imageFiles = files.filter((f) => f.type.startsWith('image/'));
+    if (imageFiles.length === 0) return;
+    setIsProcessingPhoto(true);
+    setGpsErrorMsg(null);
+
+    try {
+      const gps = await getGpsLocation();
+      const existingPhotos = parsePhotoList(formData.documentationPhoto);
+      const totalCount = existingPhotos.length + imageFiles.length;
+      const maxDim = totalCount > 1 ? 800 : 1200;
+      const quality = totalCount > 1 ? 0.68 : 0.85;
+
+      const stampedAdditions: string[] = [];
+      for (const file of imageFiles) {
+        const stamped = await stampSingleImage(file, gps, maxDim, quality);
+        stampedAdditions.push(stamped);
+      }
+
+      const nextList = [...existingPhotos, ...stampedAdditions];
+      setFormData((prev) => ({
+        ...prev,
+        documentationPhoto: serializePhotoList(nextList),
+        gpsCoordinates: gps
+          ? {
+              latitude: gps.latitude,
+              longitude: gps.longitude,
+              accuracy: gps.accuracy,
+              timestamp: new Date().toISOString(),
+            }
+          : prev.gpsCoordinates,
+      }));
     } catch (err) {
       console.error('Error processing photo:', err);
+    } finally {
       setIsProcessingPhoto(false);
     }
+  };
+
+  const handleRemovePhotoAt = (idx: number) => {
+    const nextList = parsePhotoList(formData.documentationPhoto).filter((_, i) => i !== idx);
+    setFormData((prev) => ({
+      ...prev,
+      documentationPhoto: serializePhotoList(nextList),
+      gpsCoordinates: nextList.length === 0 ? undefined : prev.gpsCoordinates,
+    }));
   };
 
   const openAddModal = () => {
@@ -935,8 +963,8 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
               capture="environment"
               className="hidden"
               onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) handleCaptureImage(file);
+                const files = Array.from(e.target.files || []);
+                if (files.length > 0) handleCaptureImages(files);
                 e.target.value = '';
               }}
             />
@@ -944,10 +972,11 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
               type="file"
               ref={galleryInputRef}
               accept="image/*"
+              multiple
               className="hidden"
               onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) handleCaptureImage(file);
+                const files = Array.from(e.target.files || []);
+                if (files.length > 0) handleCaptureImages(files);
                 e.target.value = '';
               }}
             />
@@ -964,25 +993,32 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
                 <Loader2 className="w-4 h-4 animate-spin text-blue-600 dark:text-blue-400" />
                 <span>Mendeteksi koordinat GPS presisi dan memproses stempel foto...</span>
               </div>
-            ) : formData.documentationPhoto ? (
-              <div className="space-y-2">
-                <div className="relative rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-900 group">
-                  <img
-                    src={formData.documentationPhoto}
-                    alt="Dokumentasi Pendampingan"
-                    className="w-full max-h-72 object-contain bg-slate-950/80 mx-auto"
-                  />
-                  <div className="absolute top-2 right-2 flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, documentationPhoto: '', gpsCoordinates: undefined }))}
-                      className="px-2.5 py-1 rounded-lg bg-rose-600/90 hover:bg-rose-700 text-white shadow-md text-xs font-semibold flex items-center gap-1"
-                      title="Hapus Foto"
+            ) : parsePhotoList(formData.documentationPhoto).length > 0 ? (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {parsePhotoList(formData.documentationPhoto).map((src, idx) => (
+                    <div
+                      key={`${idx}-${src.slice(0, 24)}`}
+                      className="relative rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-900 group"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Hapus Foto</span>
-                    </button>
-                  </div>
+                      <img
+                        src={src}
+                        alt={`Dokumentasi Pendampingan ${idx + 1}`}
+                        className="w-full max-h-60 object-contain bg-slate-950/80 mx-auto"
+                      />
+                      <div className="absolute top-2 right-2 flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleRemovePhotoAt(idx)}
+                          className="px-2 py-1 rounded-lg bg-rose-600/90 hover:bg-rose-700 text-white shadow-md text-[11px] font-semibold flex items-center gap-1"
+                          title={`Hapus Foto ${idx + 1}`}
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Hapus</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
                 {formData.gpsCoordinates && (
@@ -1012,7 +1048,7 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
                     className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
                   >
                     <Camera className="w-3.5 h-3.5 text-blue-600" />
-                    Foto Ulang (Kamera)
+                    Tambah Foto (Kamera)
                   </button>
                   <button
                     type="button"
@@ -1020,7 +1056,7 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
                     className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
                   >
                     <Upload className="w-3.5 h-3.5 text-emerald-600" />
-                    Ganti dari Berkas
+                    Tambah dari Berkas
                   </button>
                 </div>
               </div>
@@ -1177,18 +1213,22 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
             </div>
 
             {/* Display Documentation Photo with GPS */}
-            {activeJournal.documentationPhoto && (
+            {parsePhotoList(activeJournal.documentationPhoto).length > 0 && (
               <div className="p-3 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800/70 space-y-2">
                 <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs flex items-center gap-1.5">
                   <Camera className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   Foto Dokumentasi & Verifikasi Lokasi GPS:
                 </span>
-                <div className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-950">
-                  <img
-                    src={activeJournal.documentationPhoto}
-                    alt="Foto Pendampingan"
-                    className="w-full max-h-80 object-contain mx-auto"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {parsePhotoList(activeJournal.documentationPhoto).map((src, idx) => (
+                    <div key={idx} className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-950">
+                      <img
+                        src={src}
+                        alt={`Foto Pendampingan ${idx + 1}`}
+                        className="w-full max-h-72 object-contain mx-auto"
+                      />
+                    </div>
+                  ))}
                 </div>
                 {activeJournal.gpsCoordinates && (
                   <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px]">
@@ -1332,17 +1372,21 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
               </div>
 
               {/* Dokumentasi Foto & GPS pada Lembar Cetak */}
-              {activeJournal.documentationPhoto && (
+              {parsePhotoList(activeJournal.documentationPhoto).length > 0 && (
                 <div className="space-y-1.5 border-t border-slate-200 pt-3">
                   <h4 className="font-bold uppercase text-[11px] text-slate-700">
                     Dokumentasi Fisik & Verifikasi Lokasi GPS:
                   </h4>
-                  <div className="border border-slate-300 rounded p-1 bg-white inline-block max-w-full">
-                    <img
-                      src={activeJournal.documentationPhoto}
-                      alt="Dokumentasi"
-                      className="max-h-48 object-contain rounded"
-                    />
+                  <div className="grid grid-cols-2 gap-2">
+                    {parsePhotoList(activeJournal.documentationPhoto).map((src, idx) => (
+                      <div key={idx} className="border border-slate-300 rounded p-1 bg-white">
+                        <img
+                          src={src}
+                          alt={`Dokumentasi ${idx + 1}`}
+                          className="w-full max-h-48 object-contain rounded mx-auto"
+                        />
+                      </div>
+                    ))}
                   </div>
                   {activeJournal.gpsCoordinates && (
                     <p className="text-[10px] text-slate-600 font-mono">

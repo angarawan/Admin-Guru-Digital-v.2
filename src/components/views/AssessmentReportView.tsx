@@ -662,11 +662,11 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
         @media print {
           @page landscape_page {
             size: A4 landscape;
-            margin: 0.9cm 0.9cm;
+            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
           @page portrait_page {
             size: A4 portrait;
-            margin: 1.2cm 1.3cm;
+            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
           .report-landscape-section {
             page: landscape_page !important;

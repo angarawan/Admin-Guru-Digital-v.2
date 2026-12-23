@@ -150,7 +150,7 @@ export const JournalRecapView: React.FC<JournalRecapViewProps> = ({
         @media print {
           @page {
             size: A4 landscape;
-            margin: 3cm 2.5cm 3cm 2.5cm;
+            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
         }
       `}</style>
