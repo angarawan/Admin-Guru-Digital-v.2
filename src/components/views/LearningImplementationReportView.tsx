@@ -283,7 +283,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
           }
           @page landscape_page {
             size: A4 landscape;
-            margin: 3cm 2.5cm 3cm 2.5cm;
+            margin: 1cm 1cm;
           }
           .report-portrait-section {
             page: portrait_page;
@@ -441,14 +441,14 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
               <img
                 src="/assets/kop_sekolah.png"
                 alt="Kop Sekolah SMA Negeri 1 Tejakula"
-                className="w-full max-w-4xl mx-auto h-auto object-contain block"
+                className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
               />
             </div>
             <div className="border-b-2 border-slate-900 pb-3 mb-4 space-y-2">
               <h2 className="text-[12pt] sm:text-base font-bold uppercase text-slate-900 text-center">
                 JURNAL PELAKSANAAN MENGAJAR GURU
               </h2>
-              <table className="text-xs text-slate-800">
+              <table className="report-identity text-xs text-slate-800">
                 <tbody>
                   <tr>
                     <td className="py-0.5 pr-3 font-medium text-slate-600 whitespace-nowrap">Nama Sekolah</td>
@@ -547,14 +547,14 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                   <img
                     src="/assets/kop_sekolah.png"
                     alt="Kop Sekolah SMA Negeri 1 Tejakula"
-                    className="w-full max-w-4xl mx-auto h-auto object-contain block"
+                    className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
                   />
                 </div>
                 <div className="border-b-2 border-slate-900 pb-3 mb-4 space-y-2">
                   <h2 className="text-[12pt] sm:text-base font-bold uppercase text-slate-900 text-center">
                     REKAPITULASI ABSENSI KEHADIRAN MURID
                   </h2>
-                  <table className="text-xs text-slate-800">
+                  <table className="report-identity text-xs text-slate-800">
                     <tbody>
                       <tr>
                         <td className="py-0.5 pr-3 font-medium text-slate-600 whitespace-nowrap">Nama Sekolah</td>
@@ -797,7 +797,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                 <img
                   src="/assets/kop_sekolah.png"
                   alt="Kop Sekolah SMA Negeri 1 Tejakula"
-                  className="w-full max-w-4xl mx-auto h-auto object-contain block"
+                  className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
                 />
               </div>
               <div className="border-b-2 border-slate-900 pb-3 mb-4">
@@ -820,7 +820,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
               <img
                 src="/assets/kop_sekolah.png"
                 alt="Kop Sekolah SMA Negeri 1 Tejakula"
-                className="w-full max-w-4xl mx-auto h-auto object-contain block"
+                className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
               />
             </div>
             <div className="border-b-2 border-slate-900 pb-3 mb-4 text-center">
@@ -895,7 +895,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
               <img
                 src="/assets/kop_sekolah.png"
                 alt="Kop Sekolah SMA Negeri 1 Tejakula"
-                className="w-full max-w-4xl mx-auto h-auto object-contain block"
+                className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
               />
             </div>
             <div className="border-b-2 border-slate-900 pb-3 mb-4 text-center">

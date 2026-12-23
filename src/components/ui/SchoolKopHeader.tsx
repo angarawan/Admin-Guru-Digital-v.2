@@ -27,7 +27,7 @@ export const SchoolKopHeader: React.FC<SchoolKopHeaderProps> = ({
         <img
           src="/assets/kop_sekolah.png"
           alt="Kop Sekolah SMA Negeri 1 Tejakula"
-          className={`w-full mx-auto h-auto object-contain block ${compact ? 'max-w-3xl' : 'max-w-4xl'}`}
+          className={`w-full mx-auto h-auto object-contain block print:max-w-full print:w-full ${compact ? 'max-w-3xl' : 'max-w-4xl'}`}
         />
       </div>
 

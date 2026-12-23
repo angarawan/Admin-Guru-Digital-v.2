@@ -766,7 +766,7 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
                 <img
                   src="/assets/kop_sekolah.png"
                   alt={`Kop Sekolah ${schoolDisplay}`}
-                  className="w-full max-w-4xl mx-auto h-auto object-contain block"
+                  className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
                 />
                 <h2 className="text-[12pt] font-bold uppercase underline underline-offset-4 text-center text-slate-900">
                   REKAP DAFTAR HADIR PEMBELAJARAN
@@ -978,7 +978,7 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
               <img
                 src="/assets/kop_sekolah.png"
                 alt={`Kop Sekolah ${schoolDisplay}`}
-                className="w-full max-w-4xl mx-auto h-auto object-contain block"
+                className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
               />
               <div className="text-center space-y-0.5 text-[12pt] text-slate-900">
                 <h2 className="font-bold uppercase">LAPORAN WALI KELAS</h2>

@@ -726,7 +726,7 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
                 <img
                   src="/assets/kop_sekolah.png"
                   alt={`Kop Sekolah ${schoolDisplay}`}
-                  className="w-full max-w-4xl mx-auto h-auto object-contain block"
+                  className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
                 />
               </div>
               <h2 className="text-[12pt] font-bold uppercase text-slate-900 text-center leading-snug">
@@ -743,7 +743,7 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
               forceLight
               title={title.toUpperCase()}
               subtitle={
-                <table className="text-[12pt] text-slate-900 mx-auto mt-1 text-left">
+                <table className="report-identity text-[12pt] text-slate-900 mx-auto mt-1 text-left">
                   <tbody>
                     <tr>
                       <td className="pr-2 whitespace-nowrap">Nama Sekolah</td>
@@ -780,7 +780,7 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
 
       {/* Custom Borderless Kisi-kisi Identity Block (matching uploaded screenshot exactly) */}
       {kisiKisiMeta && (
-        <div className="mb-3 flex justify-between items-start gap-6 text-[12pt] font-bold text-slate-900 leading-snug">
+        <div className="report-identity mb-3 flex justify-between items-start gap-6 text-[12pt] font-bold text-slate-900 leading-snug">
           <table className="border-none text-left">
             <tbody>
               <tr>
@@ -830,7 +830,7 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
 
       {/* Custom Borderless Instrumen / Telaah Soal Identity Block (matching TELAAH_SOAL PDF) */}
       {instrumenMeta && (
-        <div className="mb-3 flex justify-between items-start gap-6 text-[12pt] text-slate-900 leading-snug">
+        <div className="report-identity mb-3 flex justify-between items-start gap-6 text-[12pt] text-slate-900 leading-snug">
           <table className="border-none text-left">
             <tbody>
               <tr>
@@ -879,14 +879,14 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
               <img
                 src={pg.dataUrl}
                 alt={`Halaman ${pg.pageNumber} - ${data.fileName}`}
-                className="w-full h-auto block mx-auto"
+                className="w-full max-w-full h-auto print:max-h-[175mm] object-contain block mx-auto"
               />
             </div>
           ))}
         </div>
       ) : data && data.rows.length > 0 ? (
         <div className="overflow-x-auto print:overflow-visible">
-          <table className={`w-full border-collapse border border-slate-800 text-[12pt] ${printTableFontClass}`}>
+          <table className={`print-bordered-table w-full print:max-w-full border-collapse border border-slate-800 text-[12pt] break-words ${printTableFontClass}`}>
             <tbody>
               {data.rows.map((row, rIdx) => {
                 const isHeaderLike = rIdx === firstDataTableRowIdx;

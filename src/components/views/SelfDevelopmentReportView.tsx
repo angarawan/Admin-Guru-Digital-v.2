@@ -14,6 +14,7 @@ import { STORAGE_KEYS } from '../../services/storageKeys';
 import { useConfirm } from '../../context/ConfirmContext';
 import { formatSchoolName } from '../../utils/formatPersonName';
 import { OfficialSignatureBlock } from '../ui/OfficialSignatureBlock';
+import { FormattedManualText } from '../ui/FormattedManualText';
 import { ReportCoverPage } from '../assessment-report/ReportCoverPage';
 import { renderPdfFileToImages, RenderedPdfPage } from '../assessment-report/pdfToImages';
 
@@ -384,9 +385,7 @@ export const SelfDevelopmentReportView: React.FC<SelfDevelopmentReportViewProps>
 
               <div>
                 <h3 className="font-bold uppercase">C. WAKTU DAN TEMPAT PELAKSANAAN KEGIATAN</h3>
-                <p className="hidden print:block pl-6 mt-1 whitespace-pre-line text-justify">
-                  {state.waktuTempat}
-                </p>
+                <FormattedManualText text={state.waktuTempat} className="hidden print:block pl-6 mt-1" />
                 <textarea
                   rows={2}
                   value={state.waktuTempat}
@@ -397,9 +396,7 @@ export const SelfDevelopmentReportView: React.FC<SelfDevelopmentReportViewProps>
 
               <div>
                 <h3 className="font-bold uppercase">D. MATERI PELATIHAN</h3>
-                <div className="hidden print:block pl-6 mt-1 whitespace-pre-line text-justify">
-                  {state.materi}
-                </div>
+                <FormattedManualText text={state.materi} className="hidden print:block pl-6 mt-1" />
                 <textarea
                   rows={9}
                   value={state.materi}
@@ -410,9 +407,7 @@ export const SelfDevelopmentReportView: React.FC<SelfDevelopmentReportViewProps>
 
               <div>
                 <h3 className="font-bold uppercase">E. MANFAAT KEGIATAN</h3>
-                <div className="hidden print:block pl-6 mt-1 whitespace-pre-line text-justify">
-                  {state.manfaat}
-                </div>
+                <FormattedManualText text={state.manfaat} className="hidden print:block pl-6 mt-1" />
                 <textarea
                   rows={5}
                   value={state.manfaat}
@@ -423,9 +418,7 @@ export const SelfDevelopmentReportView: React.FC<SelfDevelopmentReportViewProps>
 
               <div>
                 <h3 className="font-bold uppercase">F. TINDAK LANJUT</h3>
-                <div className="hidden print:block pl-6 mt-1 whitespace-pre-line text-justify">
-                  {state.tindakLanjut}
-                </div>
+                <FormattedManualText text={state.tindakLanjut} className="hidden print:block pl-6 mt-1" />
                 <textarea
                   rows={5}
                   value={state.tindakLanjut}
@@ -532,9 +525,7 @@ export const SelfDevelopmentReportView: React.FC<SelfDevelopmentReportViewProps>
 
               <div className="pt-4 break-inside-avoid">
                 <h3 className="font-bold uppercase">H. PENUTUP</h3>
-                <p className="hidden print:block pl-6 mt-1 text-justify whitespace-pre-line">
-                  {state.penutup}
-                </p>
+                <FormattedManualText text={state.penutup} className="hidden print:block pl-6 mt-1" />
                 <textarea
                   rows={3}
                   value={state.penutup}

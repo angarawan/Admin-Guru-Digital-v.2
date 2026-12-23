@@ -60,33 +60,33 @@ export const OfficialSignatureBlock: React.FC<OfficialSignatureBlockProps> = ({
           <div className={`text-[12pt] ${textSub}`}>Tejakula, {formattedDate}</div>
 
           {/* Row 2: Left has Mengetahui */}
-          <div className={`pl-14 print:pl-12 text-[12pt] ${textSub}`}>Mengetahui,</div>
+          <div className={`pl-[88px] print:pl-[82px] text-[12pt] ${textSub}`}>Mengetahui,</div>
           <div />
 
           {/* Row 3: Ditandatangani secara elektronik oleh : (underlined) <-> Guru Mata Pelajaran, */}
-          <div className={`pl-14 print:pl-12 text-[12pt] ${textSub}`}>
-            <span className="underline underline-offset-2">
+          <div className={`relative pl-[88px] print:pl-[82px] text-[12pt] ${textSub}`}>
+            <img
+              src="/assets/logo_provinsi.png"
+              alt="Logo Provinsi Bali"
+              className="pointer-events-none select-none absolute left-0 top-0.5 w-[76px] h-[76px] print:w-[72px] print:h-[72px] object-contain z-0"
+            />
+            <span className="relative z-10 underline underline-offset-2">
               Ditandatangani secara elektronik oleh :
             </span>
           </div>
           <div className={`text-[12pt] ${textSub}`}>{rightRoleLabel}</div>
 
-          {/* Row 4: Kepala SMA Negeri 1 Tejakula, (with Logo Provinsi top-aligned) <-> Pendidikan Jasmani, Olahraga dan Kesehatan */}
-          <div className={`relative pl-14 print:pl-12 font-medium text-[12pt] ${textMain}`}>
-            <img
-              src="/assets/logo_provinsi.png"
-              alt="Logo Provinsi Bali"
-              className="pointer-events-none select-none absolute left-4 print:left-3.5 top-0.5 w-12 h-12 print:w-11 print:h-11 object-contain z-0"
-            />
+          {/* Row 4: Kepala SMA Negeri 1 Tejakula, <-> Pendidikan Jasmani, Olahraga dan Kesehatan */}
+          <div className={`relative pl-[88px] print:pl-[82px] font-medium text-[12pt] ${textMain}`}>
             <span className="relative z-10">Kepala {schoolDisplay},</span>
           </div>
           <div className={`font-medium text-[12pt] ${textMain}`}>
             {showSubjectLine ? subjectDisplay : '\u00A0'}
           </div>
 
-          {/* Row 5: Compact middle spacer so names are not too far below titles; TTD overlaps text above & below */}
-          <div className="h-8 print:h-7" />
-          <div className="relative h-8 print:h-7">
+          {/* Row 5: Compact middle spacer so names sit neatly below titles; TTD overlaps text above & below */}
+          <div className="h-9 print:h-8" />
+          <div className="relative h-9 print:h-8">
             <img
               src="/assets/ttd_guru.png"
               alt="Tanda Tangan Guru"
@@ -95,7 +95,7 @@ export const OfficialSignatureBlock: React.FC<OfficialSignatureBlockProps> = ({
           </div>
 
           {/* Row 6: Principal Name & NIP strictly aligned horizontally with Teacher Name & NIPPPK */}
-          <div className="relative z-10 pl-14 print:pl-12 text-[12pt]">
+          <div className="relative z-10 pl-[88px] print:pl-[82px] text-[12pt]">
             <p className={`font-bold text-[12pt] ${textMain}`}>{principalDisplay}</p>
             <p className={`text-[12pt] ${textSub}`}>{principalNipDisplay}</p>
           </div>

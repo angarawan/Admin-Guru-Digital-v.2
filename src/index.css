@@ -24,7 +24,17 @@
 
 @page {
   size: A4;
-  margin: 3cm 2.5cm 3cm 2.5cm;
+  margin: 1.2cm 1.3cm;
+}
+
+@page landscape_page {
+  size: A4 landscape;
+  margin: 0.9cm 0.9cm;
+}
+
+@page portrait_page {
+  size: A4 portrait;
+  margin: 1.2cm 1.3cm;
 }
 
 @media print {
@@ -48,6 +58,9 @@
     background: #ffffff !important;
     color: #0f172a !important;
     font-size: 10pt !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
     height: auto !important;
     overflow: visible !important;
     margin: 0 !important;
@@ -64,8 +77,10 @@
     overflow: visible !important;
     height: auto !important;
     max-height: none !important;
+    min-width: 0 !important;
   }
 
+  #root,
   main {
     padding: 0 !important;
     margin: 0 !important;
@@ -79,9 +94,28 @@
     padding: 0 !important;
     margin: 0 !important;
     width: 100% !important;
+    max-width: none !important;
     border-radius: 0 !important;
     background: #ffffff !important;
     color: #0f172a !important;
+  }
+
+  .report-landscape-section {
+    page: landscape_page !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+  }
+
+  .report-landscape-section img {
+    max-width: 100% !important;
+  }
+
+  .report-landscape-section table {
+    width: 100% !important;
+    max-width: 100% !important;
   }
 
   /* Reset sticky columns/headers so table headers repeat cleanly across page breaks */
@@ -209,6 +243,51 @@
 .report-document-tnr .font-mono,
 .report-document-tnr .tabular-nums {
   font-family: "Times New Roman", Times, Georgia, serif !important;
+}
+
+/* Justify report prose while preserving titles, headings, identities, signatures, and explicit alignments */
+.report-document-tnr p:not(.text-center):not(.text-right):not(.text-left),
+.report-document-tnr li:not(.text-center):not(.text-right):not(.text-left),
+.report-document-tnr .report-justify {
+  text-align: justify;
+  text-justify: inter-word;
+}
+
+.report-document-tnr .report-identity,
+.report-document-tnr .report-identity td,
+.report-document-tnr .report-identity p {
+  text-align: left !important;
+}
+
+.report-document-tnr .official-signature-block p:not(.text-center):not(.text-right) {
+  text-align: left;
+}
+
+.report-document-tnr .official-signature-block .text-center,
+.report-document-tnr .official-signature-block .text-center * {
+  text-align: center;
+}
+
+.report-document-tnr .text-center,
+.report-document-tnr .text-center > p,
+.report-document-tnr .text-center > div {
+  text-align: center;
+}
+
+.report-document-tnr .text-right {
+  text-align: right;
+}
+
+/* Hanging outside markers for numbered and bulleted lists */
+.report-document-tnr ol,
+.report-document-tnr ul {
+  list-style-position: outside !important;
+  padding-left: 1.6rem !important;
+}
+
+.report-document-tnr ol li,
+.report-document-tnr ul li {
+  padding-left: 0.15rem;
 }
 
 @media print {

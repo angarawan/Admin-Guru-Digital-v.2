@@ -595,7 +595,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
         'No',
         'Nama Murid',
         'L/P',
-        ...rep.tpDefs.flatMap((tp) => [`${tp.label} (P)`, `${tp.label} (F)`]),
+        ...rep.tpDefs.map((tp) => tp.label),
         'STS',
         'SAS',
         'Hadir',
@@ -609,7 +609,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
           idx + 1,
           r.student.name,
           r.student.gender,
-          ...r.tpScores.flatMap((s) => [s.praktek ?? '-', s.formatif ?? '-']),
+          ...r.tpScores.map((s) => s.tpAvg ?? '-'),
           r.stsScore ?? '-',
           r.sasScore ?? '-',
           r.attendanceScore ?? '-',
@@ -662,16 +662,18 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
         @media print {
           @page landscape_page {
             size: A4 landscape;
-            margin: 1cm 1.2cm;
+            margin: 0.9cm 0.9cm;
           }
           @page portrait_page {
             size: A4 portrait;
-            margin: 1.2cm 1.4cm;
+            margin: 1.2cm 1.3cm;
           }
           .report-landscape-section {
-            page: landscape_page;
+            page: landscape_page !important;
             page-break-before: always;
             break-before: page;
+            width: 100% !important;
+            max-width: 100% !important;
           }
           .report-portrait-section {
             page: portrait_page;
@@ -1053,7 +1055,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
             {classGradeReports.length > 0 ? (
               classGradeReports.map((rep, classIdx) => {
                 const isFirstBlock = activeTab === 'daftar_nilai' && classIdx === 0;
-                const totalCols = 3 + rep.tpDefs.length * 2 + 5;
+                const totalCols = 3 + rep.tpDefs.length + 5;
                 return (
                   <section
                     key={rep.classItem.id}
@@ -1068,8 +1070,8 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                     </div>
 
                     {/* Exact Identity Block matching GradesRecapView */}
-                    <div className="pb-2.5 mb-3 border-b border-slate-300">
-                      <table className="text-[12pt] text-slate-900">
+                    <div className="report-identity pb-2.5 mb-3 border-b border-slate-300">
+                      <table className="report-identity text-[12pt] text-slate-900">
                         <tbody>
                           <tr>
                             <td className="py-0.5 pr-3 font-medium text-slate-700 whitespace-nowrap">Nama Sekolah</td>
@@ -1107,54 +1109,41 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
 
                     {rep.rows.length > 0 ? (
                       <div className="overflow-x-auto print:overflow-visible">
-                        <table className="w-full border-collapse border border-slate-800 text-[11pt] print:text-[8.5pt] print:leading-tight">
+                        <table className="print-bordered-table w-full border-collapse border border-slate-800 text-[11pt] print:text-[9pt] print:leading-tight">
                           <thead>
                             <tr className="bg-slate-100 text-slate-900 font-bold text-center">
-                              <th rowSpan={2} className="border border-slate-800 px-1.5 py-1.5 w-8 print:w-6">
+                              <th className="border border-slate-800 px-1.5 py-1.5 w-8 print:w-6">
                                 No
                               </th>
-                              <th rowSpan={2} className="border border-slate-800 px-2 py-1.5 text-left">
+                              <th className="border border-slate-800 px-2 py-1.5 text-left">
                                 Nama Murid
                               </th>
-                              <th rowSpan={2} className="border border-slate-800 px-1 py-1.5 w-9 print:w-7">
+                              <th className="border border-slate-800 px-1 py-1.5 w-9 print:w-7">
                                 L/P
                               </th>
                               {rep.tpDefs.map((tp) => (
                                 <th
                                   key={tp.tpNumber}
-                                  colSpan={2}
-                                  className="border border-slate-800 px-1 py-1 bg-indigo-50/70"
+                                  className="border border-slate-800 px-1.5 py-1.5 w-11 print:w-9 bg-indigo-50/70"
                                 >
                                   {tp.label}
                                 </th>
                               ))}
-                              <th rowSpan={2} className="border border-slate-800 px-1 py-1.5 w-10 print:w-8 bg-cyan-50/70">
+                              <th className="border border-slate-800 px-1 py-1.5 w-11 print:w-9 bg-cyan-50/70">
                                 STS
                               </th>
-                              <th rowSpan={2} className="border border-slate-800 px-1 py-1.5 w-10 print:w-8 bg-sky-50/70">
+                              <th className="border border-slate-800 px-1 py-1.5 w-11 print:w-9 bg-sky-50/70">
                                 SAS
                               </th>
-                              <th rowSpan={2} className="border border-slate-800 px-1 py-1.5 w-11 print:w-9 bg-emerald-50/70">
+                              <th className="border border-slate-800 px-1 py-1.5 w-12 print:w-10 bg-emerald-50/70">
                                 Hadir
                               </th>
-                              <th rowSpan={2} className="border border-slate-800 px-1 py-1.5 w-11 print:w-9 bg-blue-100 text-blue-950 font-bold">
+                              <th className="border border-slate-800 px-1 py-1.5 w-11 print:w-9 bg-blue-100 text-blue-950 font-bold">
                                 NA
                               </th>
-                              <th rowSpan={2} className="border border-slate-800 px-1 py-1.5 w-10 print:w-8">
+                              <th className="border border-slate-800 px-1 py-1.5 w-11 print:w-9">
                                 Pred
                               </th>
-                            </tr>
-                            <tr className="bg-slate-50 text-slate-800 font-bold text-center text-[9.5pt] print:text-[7.5pt]">
-                              {rep.tpDefs.map((tp) => (
-                                <React.Fragment key={tp.tpNumber}>
-                                  <th className="border border-slate-800 px-1 py-0.5 w-9 print:w-7" title="Praktek">
-                                    P
-                                  </th>
-                                  <th className="border border-slate-800 px-1 py-0.5 w-9 print:w-7" title="Formatif">
-                                    F
-                                  </th>
-                                </React.Fragment>
-                              ))}
                             </tr>
                           </thead>
                           <tbody>
@@ -1170,14 +1159,12 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                                   {r.student.gender}
                                 </td>
                                 {r.tpScores.map((s, tpIdx) => (
-                                  <React.Fragment key={tpIdx}>
-                                    <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center">
-                                      {s.praktek ?? '-'}
-                                    </td>
-                                    <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center">
-                                      {s.formatif ?? '-'}
-                                    </td>
-                                  </React.Fragment>
+                                  <td
+                                    key={tpIdx}
+                                    className="border border-slate-800 px-1 py-1 print:py-0.5 text-center"
+                                  >
+                                    {s.tpAvg ?? '-'}
+                                  </td>
                                 ))}
                                 <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center">
                                   {r.stsScore ?? '-'}
@@ -1198,7 +1185,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                             ))}
                           </tbody>
                           <tfoot>
-                            <tr className="bg-slate-100 font-bold text-[10pt] print:text-[8pt]">
+                            <tr className="bg-slate-100 font-bold text-[10pt] print:text-[8.5pt]">
                               <td
                                 colSpan={totalCols - 2}
                                 className="border border-slate-800 px-2 py-1 text-right"
@@ -1213,8 +1200,8 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                             </tr>
                           </tfoot>
                         </table>
-                        <div className="mt-1.5 text-[10pt] print:text-[8pt] text-slate-700">
-                          Keterangan: <strong>P</strong> = Praktek, <strong>F</strong> = Formatif,{' '}
+                        <div className="mt-1.5 text-[10pt] print:text-[8.5pt] text-slate-700 report-justify">
+                          Keterangan: <strong>TP</strong> = Nilai rata-rata Tujuan Pembelajaran (Praktek &amp; Formatif),{' '}
                           <strong>NA</strong> = Nilai Akhir (60% Rata-rata TP + 10% STS + 20% SAS + 10% Kehadiran).
                         </div>
                       </div>

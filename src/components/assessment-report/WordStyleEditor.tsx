@@ -132,21 +132,25 @@ function renderSafeRichNodes(html: string): React.ReactNode {
       const listType = el.getAttribute('type');
       const className =
         listType === 'a' || safeStyle.listStyleType === 'lower-alpha'
-          ? 'list-[lower-alpha] pl-6 my-1 space-y-1'
+          ? 'list-[lower-alpha] list-outside pl-7 my-1 space-y-1'
           : listType === 'A' || safeStyle.listStyleType === 'upper-alpha'
-          ? 'list-[upper-alpha] pl-6 my-1 space-y-1'
+          ? 'list-[upper-alpha] list-outside pl-7 my-1 space-y-1'
           : listType === 'i' || safeStyle.listStyleType === 'lower-roman'
-          ? 'list-[lower-roman] pl-6 my-1 space-y-1'
-          : 'list-decimal pl-6 my-1 space-y-1';
+          ? 'list-[lower-roman] list-outside pl-7 my-1 space-y-1'
+          : 'list-decimal list-outside pl-7 my-1 space-y-1';
       props.className = className;
     } else if (tag === 'ul') {
-      props.className = 'list-disc pl-6 my-1 space-y-1';
+      props.className = 'list-disc list-outside pl-7 my-1 space-y-1';
     } else if (tag === 'h3' || tag === 'h2') {
-      props.className = 'font-bold text-slate-900 mt-3 mb-1 text-[13px] print:text-[11px]';
+      props.className = 'font-bold text-slate-900 mt-3 mb-1 text-[12pt]';
     } else if (tag === 'p' || tag === 'div') {
-      props.className = 'my-1 leading-relaxed';
+      props.className = safeStyle.textAlign
+        ? 'my-1 leading-relaxed'
+        : 'my-1 leading-relaxed text-justify';
     } else if (tag === 'li') {
-      props.className = 'leading-relaxed pl-0.5';
+      props.className = safeStyle.textAlign
+        ? 'leading-relaxed pl-0.5'
+        : 'leading-relaxed pl-0.5 text-justify';
     }
 
     const children = Array.from(el.childNodes).map((child, idx) =>
@@ -465,7 +469,7 @@ export const WordStyleEditor: React.FC<WordStyleEditorProps> = ({
             <img
               src="/assets/kop_sekolah.png"
               alt={`Kop Sekolah ${schoolDisplay}`}
-              className="w-full max-w-4xl mx-auto h-auto object-contain block"
+              className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
             />
             <div className="text-center border-b-2 border-slate-900 pb-2.5 space-y-0.5">
               {customHeaderLines.map((line, i) => (
@@ -483,7 +487,7 @@ export const WordStyleEditor: React.FC<WordStyleEditorProps> = ({
             forceLight
             title={title.toUpperCase()}
             subtitle={
-              <table className="text-[12pt] text-slate-900 mx-auto mt-1 text-left">
+              <table className="report-identity text-[12pt] text-slate-900 mx-auto mt-1 text-left">
                 <tbody>
                   <tr>
                     <td className="pr-2 whitespace-nowrap">Nama Sekolah</td>
@@ -526,7 +530,7 @@ export const WordStyleEditor: React.FC<WordStyleEditorProps> = ({
           onInput={emitChange}
           onKeyDown={handleKeyDown}
           onBlur={emitChange}
-          className="min-h-[360px] p-6 text-[12pt] leading-relaxed text-slate-900 focus:outline-hidden [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-1 [&_ol_ol]:list-[lower-alpha] [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-1 [&_h3]:text-[12pt] [&_h3]:font-bold [&_h3]:mt-3 [&_h3]:mb-1 [&_li]:my-0.5"
+          className="min-h-[360px] p-6 text-[12pt] leading-relaxed text-slate-900 text-justify focus:outline-hidden [&_ol]:list-decimal [&_ol]:list-outside [&_ol]:pl-7 [&_ol]:my-1 [&_ol_ol]:list-[lower-alpha] [&_ul]:list-disc [&_ul]:list-outside [&_ul]:pl-7 [&_ul]:my-1 [&_h3]:text-[12pt] [&_h3]:font-bold [&_h3]:mt-3 [&_h3]:mb-1 [&_li]:my-0.5 [&_li]:text-justify [&_p]:text-justify"
         />
         {!value.trim() && (
           <div className="px-6 pb-4 -mt-8 text-[12pt] text-slate-400 pointer-events-none">

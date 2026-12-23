@@ -8,6 +8,7 @@ import {
   ScheduleItem,
 } from '../../types';
 import { OfficialSignatureBlock } from '../ui/OfficialSignatureBlock';
+import { FormattedManualText } from '../ui/FormattedManualText';
 import {
   formatPersonName,
   formatSchoolName,
@@ -70,7 +71,7 @@ const PlanningPrintHeader: React.FC<CommonPrintHeaderProps> = ({
         <img
           src="/assets/kop_sekolah.png"
           alt={`Kop Sekolah ${schoolDisplay}`}
-          className="w-full max-w-4xl mx-auto h-auto object-contain block"
+          className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
         />
       )}
       <div className="text-center space-y-0.5">
@@ -93,7 +94,7 @@ interface IdentityRow {
 }
 
 const PlanningIdentityTable: React.FC<{ rows: IdentityRow[] }> = ({ rows }) => (
-  <table className="mb-3 text-[12pt] text-slate-900 border-none">
+  <table className="report-identity mb-3 text-[12pt] text-slate-900 border-none">
     <tbody>
       {rows.map((r) => (
         <tr key={r.label}>
@@ -111,13 +112,13 @@ const PlanningIdentityTable: React.FC<{ rows: IdentityRow[] }> = ({ rows }) => (
 const CpSummaryBlock: React.FC<{ items: CpElementSummary[] }> = ({ items }) => (
   <div className="mb-3 text-[12pt] text-slate-900 leading-snug">
     <p className="font-bold mb-1">Capaian Pembelajaran (CP)</p>
-    <p className="mb-1">Pada akhir Fase F, murid memiliki kemampuan sebagai berikut.</p>
-    <ul className="list-disc pl-6 space-y-1">
+    <p className="mb-1 text-justify">Pada akhir Fase F, murid memiliki kemampuan sebagai berikut.</p>
+    <ul className="list-disc list-outside pl-6 space-y-1">
       {items.map((item, idx) => (
-        <li key={idx}>
+        <li key={idx} className="text-justify">
           <span className="font-bold">{item.element}</span>
           <br />
-          <span className="text-justify">{item.description}</span>
+          <span className="block text-justify">{item.description}</span>
         </li>
       ))}
     </ul>
@@ -1239,16 +1240,23 @@ export const PromesSection: React.FC<{
       <CpSummaryBlock items={cpSummaries} />
 
       <div className="overflow-x-auto print:overflow-visible">
-        <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[7.5pt] text-slate-900 print:table-fixed">
+        <table className="print-bordered-table w-full print:max-w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[6.5pt] print:leading-tight text-slate-900 table-fixed print:table-fixed">
+          <colgroup>
+            <col style={{ width: '25%' }} />
+            <col style={{ width: '5%' }} />
+            {Array.from({ length: 30 }).map((_, idx) => (
+              <col key={idx} style={{ width: '2.333%' }} />
+            ))}
+          </colgroup>
           <thead>
             <tr className="bg-sky-100">
               <th
                 rowSpan={2}
-                className="border border-slate-900 px-2 py-1 text-center w-64 print:w-[27%]"
+                className="border border-slate-900 px-1.5 print:px-1 py-1 text-center"
               >
                 Alur Tujuan Pembelajaran (ATP) / Materi Pembelajaran
               </th>
-              <th rowSpan={2} className="border border-slate-900 px-1 py-1 text-center w-12 print:w-[5%]">
+              <th rowSpan={2} className="border border-slate-900 px-1 print:px-0.5 py-1 text-center">
                 AW (JP)
               </th>
               {months.map((m) => (
@@ -1266,7 +1274,7 @@ export const PromesSection: React.FC<{
                 [1, 2, 3, 4, 5].map((w) => (
                   <th
                     key={`${m}-${w}`}
-                    className="border border-slate-900 w-6 print:w-[2.26%] px-0 py-0.5 text-center"
+                    className="border border-slate-900 px-0 py-0.5 text-center"
                   >
                     {w}
                   </th>
@@ -1282,10 +1290,10 @@ export const PromesSection: React.FC<{
                 </td>
               </tr>
               <tr>
-                <td className="border border-slate-900 px-2 py-1.5 align-top leading-snug">
-                  <ol className="list-decimal pl-4 space-y-0.5">
+                <td className="border border-slate-900 px-2 print:px-1.5 py-1.5 align-top leading-snug break-words">
+                  <ol className="list-decimal list-outside pl-5 print:pl-4 space-y-0.5">
                     {item.tujuanPembelajaran.map((tp, idx) => (
-                      <li key={idx}>{tp}</li>
+                      <li key={idx} className="text-justify">{tp}</li>
                     ))}
                   </ol>
                 </td>
@@ -1465,7 +1473,18 @@ export const CpAtpSection: React.FC<{
       <CpSummaryBlock items={cpSummaries} />
 
       <div className="overflow-x-auto print:overflow-visible">
-        <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[7.5pt] text-slate-900">
+        <table className="print-bordered-table w-full print:max-w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[6.5pt] print:leading-tight text-slate-900 print:table-fixed break-words">
+          <colgroup>
+            <col style={{ width: '10%' }} />
+            <col style={{ width: '19%' }} />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '10%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '6%' }} />
+          </colgroup>
           <thead>
             <tr className="bg-slate-100">
               <th className="border border-slate-900 px-1.5 py-1 text-center">
@@ -1488,7 +1507,7 @@ export const CpAtpSection: React.FC<{
               <th className="border border-slate-900 px-1.5 py-1 text-center">
                 Kerangka Pembelajaran
               </th>
-              <th className="border border-slate-900 px-1.5 py-1 text-center w-16">
+              <th className="border border-slate-900 px-1 py-1 text-center">
                 Alokasi Waktu
               </th>
             </tr>
@@ -1511,11 +1530,15 @@ export const CpAtpSection: React.FC<{
                 ).map((field) => (
                   <td
                     key={field}
-                    className={`border border-slate-900 px-1.5 py-1 align-top ${
+                    className={`border border-slate-900 px-1.5 print:px-1 py-1 align-top break-words ${
                       field === 'alokasiWaktu' ? 'text-center font-bold' : ''
                     } ${field === 'elemen' ? 'font-bold' : ''}`}
                   >
-                    <span className="hidden print:inline">{r[field]}</span>
+                    {field === 'alokasiWaktu' || field === 'elemen' ? (
+                      <span className="hidden print:inline">{r[field]}</span>
+                    ) : (
+                      <FormattedManualText text={r[field]} className="hidden print:block" />
+                    )}
                     <textarea
                       rows={3}
                       value={r[field]}
@@ -1653,8 +1676,8 @@ export const ModulAjarSectionView: React.FC<{
               <td className="border border-slate-900 px-2.5 py-2 font-bold align-top">
                 {r.komponen}
               </td>
-              <td className="border border-slate-900 px-2.5 py-2 align-top whitespace-pre-line leading-snug">
-                <span className="hidden print:inline">{r.uraian}</span>
+              <td className="border border-slate-900 px-2.5 py-2 align-top leading-snug">
+                <FormattedManualText text={r.uraian} className="hidden print:block" />
                 <textarea
                   rows={5}
                   value={r.uraian}
@@ -1780,7 +1803,7 @@ export const LkmSectionView: React.FC<{
 
         <div>
           <h3 className="font-bold uppercase mb-1">B. RINGKASAN MATERI</h3>
-          <div className="hidden print:block whitespace-pre-line">{state.lkmRingkasan}</div>
+          <FormattedManualText text={state.lkmRingkasan} className="hidden print:block" />
           <textarea
             rows={5}
             value={state.lkmRingkasan}
@@ -1793,7 +1816,7 @@ export const LkmSectionView: React.FC<{
           <h3 className="font-bold uppercase mb-1">
             C. AKTIVITAS PRAKTIK (PENYELIDIKAN MANDIRI &amp; KELOMPOK)
           </h3>
-          <div className="hidden print:block whitespace-pre-line">{state.lkmAktivitas}</div>
+          <FormattedManualText text={state.lkmAktivitas} className="hidden print:block" />
           <textarea
             rows={4}
             value={state.lkmAktivitas}
@@ -1806,7 +1829,7 @@ export const LkmSectionView: React.FC<{
           <h3 className="font-bold uppercase mb-1">
             D. LEMBAR ANALISIS &amp; DISKUSI KELOMPOK
           </h3>
-          <div className="hidden print:block whitespace-pre-line">{state.lkmAnalisis}</div>
+          <FormattedManualText text={state.lkmAnalisis} className="hidden print:block" />
           <textarea
             rows={4}
             value={state.lkmAnalisis}

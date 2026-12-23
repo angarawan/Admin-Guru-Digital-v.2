@@ -23,6 +23,7 @@ import {
   formatPersonName,
   formatSchoolName,
 } from '../../utils/formatPersonName';
+import { FormattedManualText } from '../ui/FormattedManualText';
 import { formatIndoDate } from '../../utils/dateFormat';
 import { ReportCoverPage } from '../assessment-report/ReportCoverPage';
 import {
@@ -680,9 +681,7 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
               ).map((sec) => (
                 <div key={sec.key} className="break-inside-avoid">
                   <h3 className="font-bold">{sec.title}</h3>
-                  <div className="hidden print:block pl-5 mt-1 whitespace-pre-line text-justify">
-                    {state[sec.key]}
-                  </div>
+                  <FormattedManualText text={state[sec.key]} className="hidden print:block pl-5 mt-1" />
                   <textarea
                     rows={sec.rows}
                     value={state[sec.key]}
@@ -991,9 +990,7 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
             <div className="relative z-10 space-y-6 text-[12pt] text-slate-900">
               <div>
                 <h3 className="font-bold mb-1">I. Penutup</h3>
-                <p className="hidden print:block pl-5 whitespace-pre-line text-justify leading-relaxed">
-                  {state.penutup}
-                </p>
+                <FormattedManualText text={state.penutup} className="hidden print:block pl-5 leading-relaxed" />
                 <textarea
                   rows={4}
                   value={state.penutup}
@@ -1063,25 +1060,23 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
                 </div>
 
                 {/* Centered Mengetahui Kepala Sekolah matching PDF page 10 */}
-                <div className="mt-8 flex justify-center text-[12pt]">
-                  <div className="relative pl-14 leading-snug text-[12pt]">
-                    <div className="text-center">Mengetahui</div>
-                    <div className="underline underline-offset-2 text-center">
+                <div className="official-signature-block mt-8 flex justify-center text-[12pt] break-inside-avoid break-before-avoid">
+                  <div className="relative pl-[88px] print:pl-[82px] leading-snug text-[12pt]">
+                    <img
+                      src="/assets/logo_provinsi.png"
+                      alt="Logo Provinsi Bali"
+                      className="pointer-events-none select-none absolute left-0 top-6 w-[76px] h-[76px] print:w-[72px] print:h-[72px] object-contain z-0"
+                    />
+                    <div className="relative z-10 text-center">Mengetahui</div>
+                    <div className="relative z-10 underline underline-offset-2 text-center">
                       Ditandatangani secara elektronik oleh :
                     </div>
-                    <div className="relative text-center">
-                      <img
-                        src="/assets/logo_provinsi.png"
-                        alt="Logo Provinsi Bali"
-                        className="pointer-events-none select-none absolute -left-14 top-0 w-12 h-12 object-contain z-0"
-                      />
-                      <span className="relative z-10">Kepala Sekolah</span>
-                    </div>
-                    <div className="h-8" />
+                    <div className="relative z-10 text-center">Kepala Sekolah</div>
+                    <div className="h-9 print:h-8" />
                     <div className="relative z-10 font-bold text-center text-[12pt]">
                       {principalDisplay}
                     </div>
-                    <div className="text-[12pt] text-center">{principalNipDisplay}</div>
+                    <div className="relative z-10 text-[12pt] text-center">{principalNipDisplay}</div>
                   </div>
                 </div>
               </div>
