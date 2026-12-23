@@ -716,7 +716,7 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
 
         {show('daftar_isi') && (
           <section
-            className={`report-sub-section report-portrait-section py-8 px-6 sm:px-10 ${
+            className={`report-sub-section report-portrait-section report-toc-section py-8 px-6 sm:px-10 ${
               activeTab === 'daftar_isi' ? 'report-first-section' : ''
             }`}
           >

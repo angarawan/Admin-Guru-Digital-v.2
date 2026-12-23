@@ -79,7 +79,7 @@ export const ReportDaftarIsiPage: React.FC<ReportDaftarIsiPageProps> = ({
 
   return (
     <section
-      className={`report-sub-section report-portrait-section py-8 px-6 sm:px-10 mb-10 print:mb-0 ${className}`}
+      className={`report-sub-section report-portrait-section report-toc-section py-8 px-6 sm:px-10 mb-10 print:mb-0 ${className}`}
     >
       {/* Controls (hidden on print) */}
       <div className="print:hidden mb-6 p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 font-sans">

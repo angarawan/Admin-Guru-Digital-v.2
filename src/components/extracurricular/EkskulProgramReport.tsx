@@ -671,7 +671,7 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
       {/* DAFTAR ISI */}
       {show('daftar_isi') && (
         <section
-          className={`report-sub-section report-portrait-section relative py-8 px-6 sm:px-10 ${
+          className={`report-sub-section report-portrait-section report-toc-section relative py-8 px-6 sm:px-10 ${
             activeTab === 'daftar_isi' ? 'report-first-section' : ''
           }`}
         >
@@ -779,7 +779,7 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
               <div>PENDAHULUAN</div>
             </div>
 
-            <div>
+            <div className="report-sub-block">
               <h3 className="font-bold mb-2">1. Latar Belakang</h3>
               <div className="hidden print:block pl-5 space-y-2.5 text-justify leading-[1.65]">
                 {state.latarBelakang
@@ -799,7 +799,7 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
               />
             </div>
 
-            <div>
+            <div className="report-sub-block">
               <h3 className="font-bold mb-2">2. Maksud dan Tujuan</h3>
               <div className="hidden print:block pl-5 space-y-2.5 text-justify leading-[1.65]">
                 {state.maksudTujuan
@@ -1286,7 +1286,7 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
       {/* BAB III PENUTUP & TTD */}
       {show('penutup') && (
         <section
-          className={`report-sub-section report-portrait-section relative py-6 px-4 sm:px-8 ${
+          className={`report-sub-section report-portrait-section relative py-6 px-4 sm:px-8 print:px-0 ${
             activeTab === 'penutup' ? 'report-first-section' : ''
           }`}
         >
@@ -1316,26 +1316,26 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
               />
             </div>
 
-            {/* 3-Column Pembina Ekstrakurikuler Signatures above Kepala Sekolah — compact single-line names & NIPs */}
+            {/* 3-Column Pembina Ekstrakurikuler Signatures above Centered Kepala Sekolah */}
             <div className="official-signature-block pt-6 break-inside-avoid break-before-avoid print:break-before-avoid">
-              <div className="text-right mb-2 pr-1 text-[10.5pt] print:text-[9.5pt]">
+              <div className="text-right mb-3 pr-1 text-[10.5pt] print:text-[10pt]">
                 Tejakula, {formatIndoDate(reportDate)}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-x-2 print:gap-x-1.5 gap-y-4 items-start text-left text-[9pt] print:text-[7.2pt] leading-[1.3] tracking-tight">
+              <div className="flex flex-col sm:flex-row print:flex-row sm:justify-between print:justify-between items-stretch sm:items-start print:items-start gap-x-2 print:gap-x-2 gap-y-4 text-left text-[9.5pt] print:text-[9.2pt] leading-[1.35]">
                 {pembina.map((p, idx) => (
-                  <div key={idx} className="min-w-0 space-y-0.5">
+                  <div key={idx} className="shrink-0 space-y-0.5">
                     <div className="whitespace-nowrap">Pembina Ekstrakurikuler</div>
-                    <div className="relative h-11 print:h-10">
+                    <div className="relative h-12 print:h-11">
                       {p.signatureUrl && (
                         <img
                           src={p.signatureUrl}
                           alt={`TTD ${p.name}`}
-                          className="pointer-events-none select-none absolute left-1 -top-1.5 h-14 print:h-12 w-auto object-contain z-10"
+                          className="pointer-events-none select-none absolute left-1 -top-1.5 h-16 print:h-14 w-auto object-contain z-10"
                         />
                       )}
                     </div>
                     <div className="relative z-10">
-                      <span className="hidden print:inline font-bold underline underline-offset-2 whitespace-nowrap">
+                      <span className="hidden print:inline font-bold whitespace-nowrap">
                         {p.name}
                       </span>
                       <input
@@ -1378,14 +1378,14 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
                 ))}
               </div>
 
-              {/* Centered Mengetahui Kepala Sekolah matching FORMAT_TTD reference */}
-              <div className="official-signature-block mt-6 flex justify-center text-[10.5pt] print:text-[10pt] break-inside-avoid break-before-avoid">
-                <div className="relative pl-14 print:pl-[52px] leading-[1.3] text-left">
-                  <div>Mengetahui</div>
-                  <div className="underline underline-offset-2 whitespace-nowrap">
+              {/* Centered Mengetahui Kepala Sekolah */}
+              <div className="official-signature-block mt-8 flex justify-center text-[10.5pt] print:text-[10.5pt] break-inside-avoid break-before-avoid">
+                <div className="relative pl-14 print:pl-[52px] leading-[1.35] text-center">
+                  <div className="text-center">Mengetahui</div>
+                  <div className="underline underline-offset-2 whitespace-nowrap text-center">
                     Ditandatangani secara elektronik oleh:
                   </div>
-                  <div className="relative">
+                  <div className="relative text-center">
                     <img
                       src="/assets/logo_provinsi.png"
                       alt="Logo Provinsi Bali"
@@ -1394,10 +1394,10 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
                     <span className="relative z-10">Kepala Sekolah</span>
                   </div>
                   <div className="h-9 print:h-8" />
-                  <div className="relative z-10 font-bold underline underline-offset-2">
+                  <div className="relative z-10 font-bold underline underline-offset-2 text-center whitespace-nowrap">
                     {principalDisplay}
                   </div>
-                  <div className="relative z-10">{principalNipDisplay}</div>
+                  <div className="relative z-10 text-center whitespace-nowrap">{principalNipDisplay}</div>
                 </div>
               </div>
             </div>

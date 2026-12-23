@@ -26,6 +26,9 @@
   size: A4;
   margin: 2.5cm 2.5cm 3cm 2.5cm;
   @bottom-center {
+    content: none;
+  }
+  @bottom-right {
     content: counter(page);
     font-family: "Times New Roman", Times, Georgia, serif;
     font-size: 10pt;
@@ -39,6 +42,9 @@
   size: A4 landscape;
   margin: 2.5cm 2.5cm 3cm 2.5cm;
   @bottom-center {
+    content: none;
+  }
+  @bottom-right {
     content: counter(page);
     font-family: "Times New Roman", Times, Georgia, serif;
     font-size: 10pt;
@@ -52,6 +58,9 @@
   size: A4 portrait;
   margin: 2.5cm 2.5cm 3cm 2.5cm;
   @bottom-center {
+    content: none;
+  }
+  @bottom-right {
     content: counter(page);
     font-family: "Times New Roman", Times, Georgia, serif;
     font-size: 10pt;
@@ -345,10 +354,46 @@
     @bottom-center {
       content: none;
     }
+    @bottom-right {
+      content: none;
+    }
+  }
+
+  @page cover_standard_page {
+    size: A4 portrait;
+    margin: 2.5cm 2.5cm 3cm 2.5cm;
+    @bottom-center {
+      content: none;
+    }
+    @bottom-right {
+      content: none;
+    }
+  }
+
+  @page toc_page {
+    size: A4 portrait;
+    margin: 2.5cm 2.5cm 3cm 2.5cm;
+    @bottom-center {
+      content: none;
+    }
+    @bottom-right {
+      content: none;
+    }
+  }
+
+  .report-cover-page {
+    page: cover_standard_page !important;
+    counter-reset: page 0 !important;
+  }
+
+  .report-toc-section {
+    page: toc_page !important;
+    counter-reset: page 0 !important;
   }
 
   .report-cover-uploaded {
     page: cover_page !important;
+    counter-reset: page 0 !important;
     width: 210mm !important;
     height: 296mm !important;
     margin: 0 !important;
@@ -370,11 +415,16 @@
   }
 }
 
-/* Consistent 1-line space below subheadings and content blocks */
+/* Consistent 1-line space below every subheading AND below its content before the next subheading */
 .report-document-tnr h3:not(td h3):not(th h3):not(.official-signature-block h3):not(.report-stacked-heading h3),
 .report-document-tnr h4:not(td h4):not(th h4):not(.official-signature-block h4):not(.report-stacked-heading h4) {
-  margin-bottom: 0.85em !important;
-}
-.report-document-tnr .report-subheading-gap {
   margin-bottom: 1em !important;
+}
+.report-document-tnr * + h3:not(td h3):not(th h3):not(.official-signature-block h3):not(.report-stacked-heading h3),
+.report-document-tnr * + h4:not(td h4):not(th h4):not(.official-signature-block h4):not(.report-stacked-heading h4) {
+  margin-top: 1.25em !important;
+}
+.report-document-tnr .report-subheading-gap,
+.report-document-tnr .report-sub-block {
+  margin-bottom: 1.25em !important;
 }

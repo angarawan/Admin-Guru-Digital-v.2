@@ -288,7 +288,7 @@ export const DaftarIsiSection: React.FC<{
   className?: string;
 }> = ({ tocPages, onUpdatePage, onAutoFill, className = '' }) => (
   <section
-    className={`report-sub-section report-portrait-section py-8 px-6 sm:px-10 ${className}`}
+    className={`report-sub-section report-portrait-section report-toc-section py-8 px-6 sm:px-10 ${className}`}
   >
     {onAutoFill && (
       <div className="print:hidden flex justify-end max-w-2xl mx-auto mb-4 font-sans">
