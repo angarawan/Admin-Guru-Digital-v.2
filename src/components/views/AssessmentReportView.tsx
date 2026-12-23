@@ -673,7 +673,8 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
             page-break-before: always;
             break-before: page;
             width: 100% !important;
-            max-width: 100% !important;
+            max-width: none !important;
+            overflow: visible !important;
           }
           .report-portrait-section {
             page: portrait_page;

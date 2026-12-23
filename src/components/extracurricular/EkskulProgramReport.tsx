@@ -1334,24 +1334,26 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
                 ))}
               </div>
 
-              {/* Centered Mengetahui Kepala Sekolah */}
-              <div className="official-signature-block mt-8 flex justify-center text-[12pt] break-inside-avoid break-before-avoid">
-                <div className="relative pl-[88px] print:pl-[82px] leading-snug text-[12pt]">
-                  <img
-                    src="/assets/logo_provinsi.png"
-                    alt="Logo Provinsi Bali"
-                    className="pointer-events-none select-none absolute left-0 top-6 w-[76px] h-[76px] print:w-[72px] print:h-[72px] object-contain z-0"
-                  />
-                  <div className="relative z-10 text-center">Mengetahui</div>
-                  <div className="relative z-10 underline underline-offset-2 text-center">
-                    Ditandatangani secara elektronik oleh :
+              {/* Centered Mengetahui Kepala Sekolah matching FORMAT_TTD reference */}
+              <div className="official-signature-block mt-6 flex justify-center text-[10.5pt] print:text-[10pt] break-inside-avoid break-before-avoid">
+                <div className="relative pl-14 print:pl-[52px] leading-[1.3] text-left">
+                  <div>Mengetahui</div>
+                  <div className="underline underline-offset-2 whitespace-nowrap">
+                    Ditandatangani secara elektronik oleh:
                   </div>
-                  <div className="relative z-10 text-center">Kepala Sekolah</div>
+                  <div className="relative">
+                    <img
+                      src="/assets/logo_provinsi.png"
+                      alt="Logo Provinsi Bali"
+                      className="pointer-events-none select-none absolute -left-14 print:-left-[52px] -top-1 w-[62px] h-[62px] print:w-[58px] print:h-[58px] object-contain z-0"
+                    />
+                    <span className="relative z-10">Kepala Sekolah</span>
+                  </div>
                   <div className="h-9 print:h-8" />
-                  <div className="relative z-10 font-bold text-center text-[12pt]">
+                  <div className="relative z-10 font-bold underline underline-offset-2">
                     {principalDisplay}
                   </div>
-                  <div className="relative z-10 text-[12pt] text-center">{principalNipDisplay}</div>
+                  <div className="relative z-10">{principalNipDisplay}</div>
                 </div>
               </div>
             </div>

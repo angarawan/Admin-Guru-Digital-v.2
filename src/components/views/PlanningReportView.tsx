@@ -177,13 +177,15 @@ export const PlanningReportView: React.FC<PlanningReportViewProps> = ({
             page-break-before: always;
             break-before: page;
             width: 100% !important;
-            max-width: 100% !important;
+            max-width: none !important;
+            overflow: visible !important;
             box-sizing: border-box !important;
           }
           .report-portrait-section {
-            page: portrait_page;
+            page: portrait_page !important;
             page-break-before: always;
             break-before: page;
+            overflow: visible !important;
           }
           .report-first-section {
             page-break-before: auto !important;
@@ -313,7 +315,7 @@ export const PlanningReportView: React.FC<PlanningReportViewProps> = ({
       </div>
 
       {/* Printable Document Container (Times New Roman 12pt) */}
-      <div className="printable-area report-document-tnr bg-white text-slate-900 shadow-xl rounded-2xl p-6 sm:p-10 border border-slate-200 print:w-full print:max-w-none print:border-none print:shadow-none print:p-0 print:rounded-none space-y-10 print:space-y-0">
+      <div className="printable-area report-document-tnr bg-white text-slate-900 shadow-xl rounded-2xl p-6 sm:p-10 border border-slate-200 print:w-auto print:max-w-none print:overflow-visible print:border-none print:shadow-none print:p-0 print:rounded-none space-y-10 print:space-y-0">
         {show('cover') && (
           <ReportCoverPage
             coverKey="perencanaan"

@@ -480,7 +480,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex print:block print:bg-white print:text-slate-900 transition-colors duration-200">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex print:block print:overflow-visible print:max-w-none print:bg-white print:text-slate-900 transition-colors duration-200">
       {/* Sidebar Navigation */}
       <Sidebar
         currentMenu={currentMenu}

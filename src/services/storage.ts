@@ -180,12 +180,20 @@ export async function saveSettings(settings: AppSettings): Promise<{ success: bo
       });
       return { success: true, message: 'Pengaturan tersimpan & tersinkron!' };
     } else {
+      const detail = res.message || 'Gagal sinkron ke Spreadsheet';
       notifySync({
         isSyncing: false,
-        statusText: res.message || 'Gagal sinkron ke Spreadsheet',
+        statusText: getSignedInUid()
+          ? 'Tersimpan di Akun Google (Spreadsheet gagal dijangkau)'
+          : 'Tersimpan Lokal (Spreadsheet gagal dijangkau)',
         isError: true,
       });
-      return { success: false, message: res.message };
+      return {
+        success: false,
+        message: `Pengaturan sudah tersimpan di ${
+          getSignedInUid() ? 'akun Google' : 'perangkat'
+        }, namun gagal sinkron ke Apps Script: ${detail}`,
+      };
     }
   } else if (getSignedInUid()) {
     if (cloudRes.ok) {

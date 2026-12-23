@@ -57,28 +57,34 @@ interface CommonPrintHeaderProps {
   settings: AppSettings;
   titleLines: string[];
   showKop?: boolean;
+  compact?: boolean;
 }
 
 const PlanningPrintHeader: React.FC<CommonPrintHeaderProps> = ({
   settings,
   titleLines,
   showKop = true,
+  compact = false,
 }) => {
   const schoolDisplay = formatSchoolName(settings.schoolName, 'SMA Negeri 1 Tejakula');
   return (
-    <div className="mb-3 space-y-2.5">
+    <div className={compact ? 'mb-2 space-y-1.5' : 'mb-2.5 space-y-2'}>
       {showKop && (
         <img
           src="/assets/kop_sekolah.png"
           alt={`Kop Sekolah ${schoolDisplay}`}
-          className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
+          className={`w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block ${
+            compact ? 'print:max-h-[22mm]' : 'print:max-h-[28mm]'
+          }`}
         />
       )}
       <div className="text-center space-y-0.5">
         {titleLines.map((line, idx) => (
           <h2
             key={idx}
-            className="text-[12pt] font-bold uppercase text-slate-900 leading-snug text-center"
+            className={`${
+              compact ? 'text-[11pt] print:text-[10.5pt]' : 'text-[11.5pt] print:text-[11pt]'
+            } font-bold uppercase text-slate-900 leading-snug text-center`}
           >
             {line}
           </h2>
@@ -93,12 +99,19 @@ interface IdentityRow {
   value: string;
 }
 
-const PlanningIdentityTable: React.FC<{ rows: IdentityRow[] }> = ({ rows }) => (
-  <table className="report-identity mb-3 text-[12pt] text-slate-900 border-none">
+const PlanningIdentityTable: React.FC<{ rows: IdentityRow[]; compact?: boolean }> = ({
+  rows,
+  compact = false,
+}) => (
+  <table
+    className={`report-identity ${
+      compact ? 'mb-1.5 text-[9.5pt] print:text-[8.5pt]' : 'mb-2 text-[10pt] print:text-[9.5pt]'
+    } text-slate-900 border-none leading-tight`}
+  >
     <tbody>
       {rows.map((r) => (
         <tr key={r.label}>
-          <td className="pr-4 py-0.5 whitespace-nowrap border-none align-top w-48">
+          <td className="pr-3 py-0.5 whitespace-nowrap border-none align-top w-40">
             {r.label}
           </td>
           <td className="pr-2 py-0.5 border-none align-top w-3">:</td>
@@ -109,16 +122,24 @@ const PlanningIdentityTable: React.FC<{ rows: IdentityRow[] }> = ({ rows }) => (
   </table>
 );
 
-const CpSummaryBlock: React.FC<{ items: CpElementSummary[] }> = ({ items }) => (
-  <div className="mb-3 text-[12pt] text-slate-900 leading-snug">
-    <p className="font-bold mb-1">Capaian Pembelajaran (CP)</p>
-    <p className="mb-1 text-justify">Pada akhir Fase F, murid memiliki kemampuan sebagai berikut.</p>
-    <ul className="list-disc list-outside pl-6 space-y-1">
+const CpSummaryBlock: React.FC<{ items: CpElementSummary[]; compact?: boolean }> = ({
+  items,
+  compact = false,
+}) => (
+  <div
+    className={`${
+      compact
+        ? 'mb-2 text-[9pt] print:text-[8pt] leading-tight'
+        : 'mb-2.5 text-[9.5pt] print:text-[9pt] leading-snug'
+    } text-slate-900`}
+  >
+    <p className="font-bold mb-0.5">Capaian Pembelajaran (CP)</p>
+    <p className="mb-0.5 text-justify">Pada akhir Fase F, murid memiliki kemampuan sebagai berikut.</p>
+    <ul className={`list-disc list-outside pl-5 ${compact ? 'space-y-0.5' : 'space-y-1'}`}>
       {items.map((item, idx) => (
         <li key={idx} className="text-justify">
-          <span className="font-bold">{item.element}</span>
-          <br />
-          <span className="block text-justify">{item.description}</span>
+          <span className="font-bold">{item.element}: </span>
+          <span>{item.description}</span>
         </li>
       ))}
     </ul>
@@ -584,18 +605,18 @@ export const JadwalMengajarSection: React.FC<{
         settings={settings}
         titleLines={['JADWAL MENGAJAR']}
       />
-      <p className="text-[12pt] mb-2 text-slate-900 print-keep-with-next">
+      <p className="text-[10pt] print:text-[9.5pt] mb-2 text-slate-900 print-keep-with-next">
         Mata Pelajaran: {subjectDisplay}
       </p>
 
       <div className="overflow-x-auto print:overflow-visible">
-        <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
+        <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[10pt] print:text-[9.5pt] text-slate-900">
           <thead>
             <tr className="bg-slate-100">
-              <th className="border border-slate-900 px-2 py-1.5 text-center w-20 print:w-16">
+              <th className="border border-slate-900 px-2 py-1.5 text-center w-16 print:w-14">
                 Jam
               </th>
-              <th className="border border-slate-900 px-2 py-1.5 text-center w-32 print:w-28">
+              <th className="border border-slate-900 px-2 py-1.5 text-center w-28 print:w-24">
                 Waktu
               </th>
               {DAYS_LIST.map((d) => (
@@ -757,10 +778,12 @@ export const MingguEfektifSection: React.FC<{
 
       <PlanningPrintHeader
         settings={settings}
+        compact
         titleLines={['RINCIAN MINGGU EFEKTIF', `TAHUN AJARAN ${academicYear}`]}
       />
 
       <PlanningIdentityTable
+        compact
         rows={[
           { label: 'Satuan Pendidikan', value: schoolDisplay },
           { label: 'Mata Pelajaran', value: subjectDisplay },
@@ -769,20 +792,20 @@ export const MingguEfektifSection: React.FC<{
         ]}
       />
 
-      <div className="overflow-x-auto print:overflow-visible mb-4">
-      <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
+      <div className="overflow-x-auto print:overflow-visible mb-3">
+      <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[9pt] print:leading-tight text-slate-900">
         <thead>
           <tr className="bg-slate-100">
-            <th className="border border-slate-900 px-2 py-1.5 text-center w-10">No</th>
-            <th className="border border-slate-900 px-2 py-1.5 text-center w-36">Nama Bulan</th>
-            <th className="border border-slate-900 px-2 py-1.5 text-center w-24">Jml Minggu</th>
-            <th className="border border-slate-900 px-2 py-1.5 text-center w-28">
+            <th className="border border-slate-900 px-1.5 py-1 text-center w-9">No</th>
+            <th className="border border-slate-900 px-2 py-1 text-center w-32">Nama Bulan</th>
+            <th className="border border-slate-900 px-1.5 py-1 text-center w-20">Jml Minggu</th>
+            <th className="border border-slate-900 px-1.5 py-1 text-center w-24">
               Minggu Tidak Efektif
             </th>
-            <th className="border border-slate-900 px-2 py-1.5 text-center w-24">
+            <th className="border border-slate-900 px-1.5 py-1 text-center w-20">
               Minggu Efektif
             </th>
-            <th className="border border-slate-900 px-2 py-1.5 text-center">Ket</th>
+            <th className="border border-slate-900 px-2 py-1 text-center">Ket</th>
           </tr>
         </thead>
         <tbody>
@@ -790,7 +813,7 @@ export const MingguEfektifSection: React.FC<{
             const efektif = Math.max(0, (Number(r.jmlMinggu) || 0) - (Number(r.tidakEfektif) || 0));
             return (
               <tr key={r.id}>
-                <td className="border border-slate-900 px-2 py-1 text-center">{idx + 1}</td>
+                <td className="border border-slate-900 px-1.5 py-1 text-center">{idx + 1}</td>
                 <td className="border border-slate-900 px-2 py-1">
                   <span className="hidden print:inline">{r.bulan}</span>
                   <input
@@ -800,7 +823,7 @@ export const MingguEfektifSection: React.FC<{
                     className="print:hidden w-full border border-slate-200 rounded px-1 py-0.5"
                   />
                 </td>
-                <td className="border border-slate-900 px-2 py-1 text-center">
+                <td className="border border-slate-900 px-1.5 py-1 text-center">
                   <span className="hidden print:inline">{r.jmlMinggu}</span>
                   <input
                     type="number"
@@ -811,7 +834,7 @@ export const MingguEfektifSection: React.FC<{
                     className="print:hidden w-12 text-center border border-slate-200 rounded px-1 py-0.5"
                   />
                 </td>
-                <td className="border border-slate-900 px-2 py-1 text-center">
+                <td className="border border-slate-900 px-1.5 py-1 text-center">
                   <span className="hidden print:inline">{r.tidakEfektif}</span>
                   <input
                     type="number"
@@ -822,39 +845,39 @@ export const MingguEfektifSection: React.FC<{
                     className="print:hidden w-12 text-center border border-slate-200 rounded px-1 py-0.5"
                   />
                 </td>
-                <td className="border border-slate-900 px-2 py-1 text-center font-bold">
+                <td className="border border-slate-900 px-1.5 py-1 text-center font-bold">
                   {efektif}
                 </td>
-                <td className="border border-slate-900 px-2 py-1 whitespace-pre-line">
+                <td className="border border-slate-900 px-2 py-1 whitespace-pre-line text-left">
                   <span className="hidden print:inline">{r.keterangan}</span>
                   <textarea
                     rows={2}
                     value={r.keterangan}
                     onChange={(e) => updateRow(r.id, 'keterangan', e.target.value)}
-                    className="print:hidden w-full border border-slate-200 rounded px-1 py-0.5 text-[11pt]"
+                    className="print:hidden w-full border border-slate-200 rounded px-1 py-0.5 text-[10pt]"
                   />
                 </td>
               </tr>
             );
           })}
           <tr className="font-bold bg-slate-100">
-            <td colSpan={2} className="border border-slate-900 px-2 py-1.5 text-center">
+            <td colSpan={2} className="border border-slate-900 px-2 py-1 text-center">
               JUMLAH
             </td>
-            <td className="border border-slate-900 px-2 py-1.5 text-center">{totalMinggu}</td>
-            <td className="border border-slate-900 px-2 py-1.5 text-center">
+            <td className="border border-slate-900 px-1.5 py-1 text-center">{totalMinggu}</td>
+            <td className="border border-slate-900 px-1.5 py-1 text-center">
               {totalTidakEfektif}
             </td>
-            <td className="border border-slate-900 px-2 py-1.5 text-center">{totalEfektif}</td>
-            <td className="border border-slate-900 px-2 py-1.5" />
+            <td className="border border-slate-900 px-1.5 py-1 text-center">{totalEfektif}</td>
+            <td className="border border-slate-900 px-2 py-1" />
           </tr>
         </tbody>
       </table>
       </div>
 
-      <div className="text-[12pt] text-slate-900 leading-snug">
+      <div className="text-[10pt] print:text-[9.5pt] text-slate-900 leading-snug break-inside-avoid">
         <p className="font-bold mb-1">Jumlah Minggu Yang Efektif</p>
-        <table className="border-none">
+        <table className="border-none w-auto">
           <tbody>
             <tr>
               <td className="pr-2 py-0.5 border-none">1)</td>
@@ -896,7 +919,7 @@ export const MingguEfektifSection: React.FC<{
         settings={{ ...settings, academicYear }}
         dateStr={reportDate}
         forceLight
-        className="pt-6"
+        className="pt-4 print:pt-3 mt-2"
       />
     </section>
   );
@@ -970,16 +993,18 @@ export const ProtaSection: React.FC<{
 
   const renderGroup = (label: string, group: ProtaItem[]) => (
     <>
-      <tr className="bg-slate-200/90 font-bold">
-        <td colSpan={3} className="border border-slate-900 px-2.5 py-1.5 uppercase">
-          {label}
-        </td>
-      </tr>
+      <tbody className="keep-together">
+        <tr className="bg-slate-200/90 font-bold">
+          <td colSpan={3} className="border border-slate-900 px-2 py-1 uppercase print-keep-with-next">
+            {label}
+          </td>
+        </tr>
+      </tbody>
       {group.map((item) => (
-        <React.Fragment key={item.id}>
+        <tbody key={item.id} className="keep-together break-inside-avoid">
           {item.tujuanPembelajaran.map((tp, tIdx) => (
             <tr key={`${item.id}-${tIdx}`}>
-              <td className="border border-slate-900 px-2.5 py-1.5 align-top leading-snug">
+              <td className="border border-slate-900 px-2 py-1 align-top leading-snug text-left">
                 <span className="hidden print:inline">{tp}</span>
                 <textarea
                   rows={2}
@@ -993,14 +1018,14 @@ export const ProtaSection: React.FC<{
                       )
                     );
                   }}
-                  className="print:hidden w-full border border-slate-200 rounded px-1.5 py-1 text-[11pt]"
+                  className="print:hidden w-full border border-slate-200 rounded px-1.5 py-1 text-[10pt]"
                 />
               </td>
               {tIdx === 0 && (
                 <>
                   <td
                     rowSpan={item.tujuanPembelajaran.length}
-                    className="border border-slate-900 px-2.5 py-1.5 align-top text-center font-semibold w-40"
+                    className="border border-slate-900 px-2 py-1 align-top text-center font-semibold"
                   >
                     <span className="hidden print:inline">{item.materi}</span>
                     <input
@@ -1013,7 +1038,7 @@ export const ProtaSection: React.FC<{
                           )
                         )
                       }
-                      className="print:hidden w-full text-center border border-slate-200 rounded px-1 py-0.5 text-[11pt]"
+                      className="print:hidden w-full text-center border border-slate-200 rounded px-1 py-0.5 text-[10pt]"
                     />
                     <button
                       type="button"
@@ -1025,7 +1050,7 @@ export const ProtaSection: React.FC<{
                   </td>
                   <td
                     rowSpan={item.tujuanPembelajaran.length}
-                    className="border border-slate-900 px-2 py-1.5 align-top text-center font-bold w-24"
+                    className="border border-slate-900 px-1.5 py-1 align-top text-center font-bold"
                   >
                     <span className="hidden print:inline">{item.alokasiWaktu}</span>
                     <input
@@ -1038,14 +1063,14 @@ export const ProtaSection: React.FC<{
                           )
                         )
                       }
-                      className="print:hidden w-16 text-center border border-slate-200 rounded px-1 py-0.5 text-[11pt]"
+                      className="print:hidden w-14 text-center border border-slate-200 rounded px-1 py-0.5 text-[10pt]"
                     />
                   </td>
                 </>
               )}
             </tr>
           ))}
-        </React.Fragment>
+        </tbody>
       ))}
     </>
   );
@@ -1078,10 +1103,12 @@ export const ProtaSection: React.FC<{
 
       <PlanningPrintHeader
         settings={settings}
+        compact
         titleLines={['PROGRAM TAHUNAN', `TAHUN AJARAN ${academicYear}`]}
       />
 
       <PlanningIdentityTable
+        compact
         rows={[
           { label: 'Satuan Pendidikan', value: schoolDisplay },
           { label: 'Mata Pelajaran', value: subjectDisplay },
@@ -1089,27 +1116,30 @@ export const ProtaSection: React.FC<{
         ]}
       />
 
-      <CpSummaryBlock items={cpSummaries} />
+      <CpSummaryBlock items={cpSummaries} compact />
 
       <div className="overflow-x-auto print:overflow-visible">
-      <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
+      <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[8.8pt] print:leading-tight text-slate-900 table-fixed">
+        <colgroup>
+          <col style={{ width: '68%' }} />
+          <col style={{ width: '20%' }} />
+          <col style={{ width: '12%' }} />
+        </colgroup>
         <thead>
           <tr className="bg-slate-100">
-            <th className="border border-slate-900 px-2.5 py-1.5 text-center">
+            <th className="border border-slate-900 px-2 py-1 text-center">
               Tujuan Pembelajaran
             </th>
-            <th className="border border-slate-900 px-2.5 py-1.5 text-center w-40">
+            <th className="border border-slate-900 px-2 py-1 text-center">
               Materi
             </th>
-            <th className="border border-slate-900 px-2 py-1.5 text-center w-24">
+            <th className="border border-slate-900 px-1.5 py-1 text-center">
               Alokasi Waktu
             </th>
           </tr>
         </thead>
-        <tbody>
-          {renderGroup('SEMESTER GANJIL', ganjil)}
-          {renderGroup('SEMESTER GENAP', genap)}
-        </tbody>
+        {renderGroup('SEMESTER GANJIL', ganjil)}
+        {renderGroup('SEMESTER GENAP', genap)}
       </table>
       </div>
 
@@ -1117,7 +1147,7 @@ export const ProtaSection: React.FC<{
         settings={{ ...settings, academicYear }}
         dateStr={reportDate}
         forceLight
-        className="pt-6"
+        className="pt-5 print:pt-4"
       />
     </section>
   );
@@ -1225,10 +1255,12 @@ export const PromesSection: React.FC<{
 
       <PlanningPrintHeader
         settings={settings}
+        compact
         titleLines={['PROGRAM SEMESTER', `TAHUN AJARAN ${academicYear}`]}
       />
 
       <PlanningIdentityTable
+        compact
         rows={[
           { label: 'Satuan Pendidikan', value: schoolDisplay },
           { label: 'Mata Pelajaran', value: subjectDisplay },
@@ -1237,15 +1269,15 @@ export const PromesSection: React.FC<{
         ]}
       />
 
-      <CpSummaryBlock items={cpSummaries} />
+      <CpSummaryBlock items={cpSummaries} compact />
 
       <div className="overflow-x-auto print:overflow-visible">
-        <table className="print-bordered-table w-full print:max-w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[6.5pt] print:leading-tight text-slate-900 table-fixed print:table-fixed">
+        <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[8.5pt] print:text-[6.8pt] print:leading-tight text-slate-900 table-fixed print:table-fixed">
           <colgroup>
-            <col style={{ width: '25%' }} />
-            <col style={{ width: '5%' }} />
+            <col style={{ width: '24%' }} />
+            <col style={{ width: '4.5%' }} />
             {Array.from({ length: 30 }).map((_, idx) => (
-              <col key={idx} style={{ width: '2.333%' }} />
+              <col key={idx} style={{ width: '2.383%' }} />
             ))}
           </colgroup>
           <thead>
@@ -1256,7 +1288,7 @@ export const PromesSection: React.FC<{
               >
                 Alur Tujuan Pembelajaran (ATP) / Materi Pembelajaran
               </th>
-              <th rowSpan={2} className="border border-slate-900 px-1 print:px-0.5 py-1 text-center">
+              <th rowSpan={2} className="border border-slate-900 px-0.5 py-1 text-center">
                 AW (JP)
               </th>
               {months.map((m) => (
@@ -1285,15 +1317,15 @@ export const PromesSection: React.FC<{
           {items.map((item) => (
             <tbody key={item.id} className="keep-together break-inside-avoid">
               <tr className="bg-slate-100 font-bold">
-                <td colSpan={32} className="border border-slate-900 px-2 py-1 text-blue-950">
+                <td colSpan={32} className="border border-slate-900 px-2 py-0.5 text-blue-950">
                   {item.judulMateri}
                 </td>
               </tr>
               <tr>
-                <td className="border border-slate-900 px-2 print:px-1.5 py-1.5 align-top leading-snug break-words">
-                  <ol className="list-decimal list-outside pl-5 print:pl-4 space-y-0.5">
+                <td className="border border-slate-900 px-1.5 py-1 align-top leading-snug break-words text-left">
+                  <ol className="list-decimal list-outside pl-4 space-y-0.5">
                     {item.tujuanPembelajaran.map((tp, idx) => (
-                      <li key={idx} className="text-justify">{tp}</li>
+                      <li key={idx} className="text-left">{tp}</li>
                     ))}
                   </ol>
                 </td>
@@ -1458,10 +1490,12 @@ export const CpAtpSection: React.FC<{
 
       <PlanningPrintHeader
         settings={settings}
+        compact
         titleLines={['ALUR TUJUAN PEMBELAJARAN (ATP)', 'MATA PELAJARAN: PJOK (BSKAP NOMOR 046/H/KR/2025)']}
       />
 
       <PlanningIdentityTable
+        compact
         rows={[
           { label: 'Satuan Pendidikan', value: schoolDisplay },
           { label: 'Mata Pelajaran', value: subjectDisplay },
@@ -1470,16 +1504,16 @@ export const CpAtpSection: React.FC<{
         ]}
       />
 
-      <CpSummaryBlock items={cpSummaries} />
+      <CpSummaryBlock items={cpSummaries} compact />
 
       <div className="overflow-x-auto print:overflow-visible">
-        <table className="print-bordered-table w-full print:max-w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[6.5pt] print:leading-tight text-slate-900 print:table-fixed break-words">
+        <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[8.5pt] print:text-[7.2pt] print:leading-tight text-slate-900 table-fixed print:table-fixed break-words">
           <colgroup>
-            <col style={{ width: '10%' }} />
+            <col style={{ width: '9%' }} />
             <col style={{ width: '19%' }} />
             <col style={{ width: '15%' }} />
             <col style={{ width: '10%' }} />
-            <col style={{ width: '9%' }} />
+            <col style={{ width: '10%' }} />
             <col style={{ width: '13%' }} />
             <col style={{ width: '9%' }} />
             <col style={{ width: '9%' }} />
@@ -1487,24 +1521,24 @@ export const CpAtpSection: React.FC<{
           </colgroup>
           <thead>
             <tr className="bg-slate-100">
-              <th className="border border-slate-900 px-1.5 py-1 text-center">
+              <th className="border border-slate-900 px-1 py-1 text-center">
                 Capaian Pembelajaran (Elemen)
               </th>
-              <th className="border border-slate-900 px-1.5 py-1 text-center">
+              <th className="border border-slate-900 px-1 py-1 text-center">
                 Tujuan Pembelajaran
               </th>
-              <th className="border border-slate-900 px-1.5 py-1 text-center">
+              <th className="border border-slate-900 px-1 py-1 text-center">
                 Kriteria Ketercapaian Tujuan Pembelajaran (KKTP)
               </th>
-              <th className="border border-slate-900 px-1.5 py-1 text-center">Materi/Topik</th>
-              <th className="border border-slate-900 px-1.5 py-1 text-center">Asesmen</th>
-              <th className="border border-slate-900 px-1.5 py-1 text-center">
+              <th className="border border-slate-900 px-1 py-1 text-center">Materi/Topik</th>
+              <th className="border border-slate-900 px-1 py-1 text-center">Asesmen</th>
+              <th className="border border-slate-900 px-1 py-1 text-center">
                 Kegiatan Pembelajaran
               </th>
-              <th className="border border-slate-900 px-1.5 py-1 text-center">
+              <th className="border border-slate-900 px-1 py-1 text-center">
                 8 Dimensi Profil Lulusan
               </th>
-              <th className="border border-slate-900 px-1.5 py-1 text-center">
+              <th className="border border-slate-900 px-1 py-1 text-center">
                 Kerangka Pembelajaran
               </th>
               <th className="border border-slate-900 px-1 py-1 text-center">
@@ -1514,7 +1548,7 @@ export const CpAtpSection: React.FC<{
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id}>
+              <tr key={r.id} className="break-inside-avoid">
                 {(
                   [
                     'elemen',
@@ -1530,14 +1564,14 @@ export const CpAtpSection: React.FC<{
                 ).map((field) => (
                   <td
                     key={field}
-                    className={`border border-slate-900 px-1.5 print:px-1 py-1 align-top break-words ${
-                      field === 'alokasiWaktu' ? 'text-center font-bold' : ''
+                    className={`border border-slate-900 px-1 py-1 align-top break-words ${
+                      field === 'alokasiWaktu' ? 'text-center font-bold' : 'text-left'
                     } ${field === 'elemen' ? 'font-bold' : ''}`}
                   >
                     {field === 'alokasiWaktu' || field === 'elemen' ? (
                       <span className="hidden print:inline">{r[field]}</span>
                     ) : (
-                      <FormattedManualText text={r[field]} className="hidden print:block" />
+                      <FormattedManualText text={r[field]} align="left" className="hidden print:block" />
                     )}
                     <textarea
                       rows={3}
@@ -1646,10 +1680,12 @@ export const ModulAjarSectionView: React.FC<{
 
       <PlanningPrintHeader
         settings={settings}
+        compact
         titleLines={['MODUL AJAR', modulTitle]}
       />
 
       <PlanningIdentityTable
+        compact
         rows={[
           { label: 'Satuan Pendidikan', value: schoolDisplay },
           { label: 'Mata Pelajaran', value: subjectDisplay },
@@ -1661,23 +1697,27 @@ export const ModulAjarSectionView: React.FC<{
       />
 
       <div className="overflow-x-auto print:overflow-visible">
-      <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[12pt] text-slate-900">
+      <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[8.8pt] print:leading-snug text-slate-900 table-fixed">
+        <colgroup>
+          <col style={{ width: '24%' }} />
+          <col style={{ width: '76%' }} />
+        </colgroup>
         <thead>
           <tr className="bg-slate-100">
-            <th className="border border-slate-900 px-2.5 py-1.5 text-center w-48">
+            <th className="border border-slate-900 px-2 py-1 text-center">
               Komponen
             </th>
-            <th className="border border-slate-900 px-2.5 py-1.5 text-center">Uraian</th>
+            <th className="border border-slate-900 px-2 py-1 text-center">Uraian</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id}>
-              <td className="border border-slate-900 px-2.5 py-2 font-bold align-top">
+            <tr key={r.id} className="break-inside-avoid">
+              <td className="border border-slate-900 px-2 py-1.5 font-bold align-top text-left">
                 {r.komponen}
               </td>
-              <td className="border border-slate-900 px-2.5 py-2 align-top leading-snug">
-                <FormattedManualText text={r.uraian} className="hidden print:block" />
+              <td className="border border-slate-900 px-2 py-1.5 align-top leading-snug text-left">
+                <FormattedManualText text={r.uraian} align="left" className="hidden print:block" />
                 <textarea
                   rows={5}
                   value={r.uraian}
@@ -1785,10 +1825,10 @@ export const LkmSectionView: React.FC<{
         ]}
       />
 
-      <div className="space-y-4 text-[12pt] text-slate-900 leading-snug">
+      <div className="space-y-3 text-[10.5pt] print:text-[9.8pt] text-slate-900 leading-snug">
         <div>
           <h3 className="font-bold uppercase mb-1">A. IDENTITAS MURID</h3>
-          <table className="border-none text-[12pt]">
+          <table className="report-identity border-none text-[10.5pt] print:text-[9.8pt]">
             <tbody>
               {['Nama', 'Kelas', 'No Absen', 'Kelompok', 'Hari/Tanggal'].map((lbl) => (
                 <tr key={lbl}>
@@ -1850,17 +1890,17 @@ export const LkmSectionView: React.FC<{
             </span>
           </p>
           <div className="overflow-x-auto print:overflow-visible">
-          <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[12pt]">
+          <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[9pt] print:leading-tight">
             <thead>
               <tr className="bg-slate-800 text-white print:bg-slate-200 print:text-slate-900">
-                <th className="border border-slate-900 px-2 py-1.5 text-center w-10">No</th>
-                <th className="border border-slate-900 px-2 py-1.5 text-left">
+                <th className="border border-slate-900 px-1.5 py-1 text-center w-9">No</th>
+                <th className="border border-slate-900 px-2 py-1 text-left">
                   Indikator Gerakan yang Diamati
                 </th>
-                <th className="border border-slate-900 px-2 py-1.5 text-center w-14">Skor 3</th>
-                <th className="border border-slate-900 px-2 py-1.5 text-center w-14">Skor 2</th>
-                <th className="border border-slate-900 px-2 py-1.5 text-center w-14">Skor 1</th>
-                <th className="border border-slate-900 px-2 py-1.5 text-center w-36">
+                <th className="border border-slate-900 px-1.5 py-1 text-center w-12">Skor 3</th>
+                <th className="border border-slate-900 px-1.5 py-1 text-center w-12">Skor 2</th>
+                <th className="border border-slate-900 px-1.5 py-1 text-center w-12">Skor 1</th>
+                <th className="border border-slate-900 px-2 py-1 text-center w-32">
                   Catatan Koreksi
                 </th>
               </tr>
@@ -1962,6 +2002,7 @@ export const KktpSectionView: React.FC<{
 
       <PlanningPrintHeader
         settings={settings}
+        compact
         titleLines={[
           'KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP)',
           `MATA PELAJARAN ${subjectDisplay.toUpperCase()}`,
@@ -1969,6 +2010,7 @@ export const KktpSectionView: React.FC<{
       />
 
       <PlanningIdentityTable
+        compact
         rows={[
           { label: 'Satuan Pendidikan', value: schoolDisplay },
           { label: 'Mata Pelajaran', value: subjectDisplay },
@@ -1978,117 +2020,113 @@ export const KktpSectionView: React.FC<{
         ]}
       />
 
-      <CpSummaryBlock items={cpSummaries} />
+      <CpSummaryBlock items={cpSummaries} compact />
 
       <div className="overflow-x-auto print:overflow-visible">
-      <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[10.5pt] print:text-[9.5pt] text-slate-900">
+      <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[9.5pt] print:text-[8.8pt] print:leading-tight text-slate-900 table-fixed">
+        <colgroup>
+          <col style={{ width: '54%' }} />
+          <col style={{ width: '13%' }} />
+          <col style={{ width: '11%' }} />
+          <col style={{ width: '11%' }} />
+          <col style={{ width: '11%' }} />
+        </colgroup>
         <thead>
           <tr className="bg-slate-100">
-            <th rowSpan={2} className="border border-slate-900 px-2 py-1.5 text-center w-64">
+            <th rowSpan={2} className="border border-slate-900 px-2 py-1 text-center">
               Tujuan Pembelajaran
             </th>
             <th colSpan={4} className="border border-slate-900 px-2 py-1 text-center">
               Kriteria Ketercapaian Tujuan Pembelajaran
             </th>
-            <th rowSpan={2} className="border border-slate-900 px-2 py-1.5 text-center w-40">
-              Ket
-            </th>
           </tr>
           <tr className="bg-slate-100">
-            <th className="border border-slate-900 px-1 py-1 text-center w-20">
+            <th className="border border-slate-900 px-1 py-1 text-center">
               Baru Berkembang
             </th>
-            <th className="border border-slate-900 px-1 py-1 text-center w-16">Layak</th>
-            <th className="border border-slate-900 px-1 py-1 text-center w-16">Cakap</th>
-            <th className="border border-slate-900 px-1 py-1 text-center w-16">Mahir</th>
+            <th className="border border-slate-900 px-1 py-1 text-center">Layak</th>
+            <th className="border border-slate-900 px-1 py-1 text-center">Cakap</th>
+            <th className="border border-slate-900 px-1 py-1 text-center">Mahir</th>
           </tr>
         </thead>
-        <tbody>
-          {filtered.map((item, idx) => (
-            <React.Fragment key={item.id}>
-              {item.tujuanPembelajaran.map((tp, tIdx) => (
-                <tr key={`${item.id}-${tIdx}`}>
-                  <td className="border border-slate-900 px-2 py-1.5 align-top leading-snug">
-                    {tp}
-                  </td>
-                  {tIdx === 0 && (
-                    <>
-                      <td
-                        rowSpan={item.tujuanPembelajaran.length}
-                        className="border border-slate-900 px-1 py-1.5 text-center align-top"
-                      >
-                        <span className="hidden print:inline">{item.baruBerkembang}</span>
-                        <input
-                          type="text"
-                          value={item.baruBerkembang}
-                          onChange={(e) =>
-                            onChangeItems(
-                              items.map((x) =>
-                                x.id === item.id ? { ...x, baruBerkembang: e.target.value } : x
-                              )
-                            )
-                          }
-                          className="print:hidden w-full text-center border border-slate-200 rounded px-0.5 py-0.5 text-[10pt]"
-                        />
-                      </td>
-                      <td
-                        rowSpan={item.tujuanPembelajaran.length}
-                        className="border border-slate-900 px-1 py-1.5 text-center align-top"
-                      >
-                        {item.layak}
-                      </td>
-                      <td
-                        rowSpan={item.tujuanPembelajaran.length}
-                        className="border border-slate-900 px-1 py-1.5 text-center align-top"
-                      >
-                        {item.cakap}
-                      </td>
-                      <td
-                        rowSpan={item.tujuanPembelajaran.length}
-                        className="border border-slate-900 px-1 py-1.5 text-center align-top"
-                      >
-                        {item.mahir}
-                      </td>
-                    </>
-                  )}
-                  {idx === 0 && tIdx === 0 && (
+        {filtered.map((item) => (
+          <tbody key={item.id} className="keep-together break-inside-avoid">
+            {item.tujuanPembelajaran.map((tp, tIdx) => (
+              <tr key={`${item.id}-${tIdx}`}>
+                <td className="border border-slate-900 px-2 py-1 align-top leading-snug text-left">
+                  {tp}
+                </td>
+                {tIdx === 0 && (
+                  <>
                     <td
-                      rowSpan={filtered.reduce(
-                        (sum, f) => sum + f.tujuanPembelajaran.length,
-                        0
-                      )}
-                      className="border border-slate-900 px-2 py-1.5 align-top text-[9.5pt] leading-snug"
+                      rowSpan={item.tujuanPembelajaran.length}
+                      className="border border-slate-900 px-1 py-1 text-center align-middle"
                     >
-                      <p className="mb-2">
-                        <strong>Baru Berkembang:</strong> Belum Mencapai Ketuntasan, Remedial di
-                        Seluruh Bagian
-                      </p>
-                      <p className="mb-2">
-                        <strong>Layak:</strong> Belum Mencapai Ketuntasan, Remedial di Bagian yang
-                        Diperlukan
-                      </p>
-                      <p className="mb-2">
-                        <strong>Cakap:</strong> Sudah Mencapai Ketuntasan, Tidak Perlu Remedial
-                      </p>
-                      <p>
-                        <strong>Mahir:</strong> Sudah Mencapai Ketuntasan, Perlu Pengayaan atau
-                        Tantangan lebih
-                      </p>
+                      <span className="hidden print:inline">{item.baruBerkembang}</span>
+                      <input
+                        type="text"
+                        value={item.baruBerkembang}
+                        onChange={(e) =>
+                          onChangeItems(
+                            items.map((x) =>
+                              x.id === item.id ? { ...x, baruBerkembang: e.target.value } : x
+                            )
+                          )
+                        }
+                        className="print:hidden w-full text-center border border-slate-200 rounded px-0.5 py-0.5 text-[9.5pt]"
+                      />
                     </td>
-                  )}
-                </tr>
-              ))}
-            </React.Fragment>
-          ))}
-        </tbody>
+                    <td
+                      rowSpan={item.tujuanPembelajaran.length}
+                      className="border border-slate-900 px-1 py-1 text-center align-middle"
+                    >
+                      {item.layak}
+                    </td>
+                    <td
+                      rowSpan={item.tujuanPembelajaran.length}
+                      className="border border-slate-900 px-1 py-1 text-center align-middle"
+                    >
+                      {item.cakap}
+                    </td>
+                    <td
+                      rowSpan={item.tujuanPembelajaran.length}
+                      className="border border-slate-900 px-1 py-1 text-center align-middle"
+                    >
+                      {item.mahir}
+                    </td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </table>
+      </div>
+
+      {/* Clean Keterangan box below table so borders never break across pages and text never stretches */}
+      <div className="mt-3 p-2.5 border border-slate-900 rounded-sm bg-slate-50/70 text-[9.2pt] print:text-[8.8pt] leading-snug text-slate-900 break-inside-avoid">
+        <p className="font-bold mb-1">Keterangan Kriteria Ketercapaian:</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
+          <div>
+            <strong>Baru Berkembang:</strong> Belum Mencapai Ketuntasan, Remedial di Seluruh Bagian
+          </div>
+          <div>
+            <strong>Layak:</strong> Belum Mencapai Ketuntasan, Remedial di Bagian yang Diperlukan
+          </div>
+          <div>
+            <strong>Cakap:</strong> Sudah Mencapai Ketuntasan, Tidak Perlu Remedial
+          </div>
+          <div>
+            <strong>Mahir:</strong> Sudah Mencapai Ketuntasan, Perlu Pengayaan atau Tantangan Lebih
+          </div>
+        </div>
       </div>
 
       <OfficialSignatureBlock
         settings={{ ...settings, academicYear }}
         dateStr={reportDate}
         forceLight
-        className="pt-6"
+        className="pt-5 print:pt-4"
       />
     </section>
   );
