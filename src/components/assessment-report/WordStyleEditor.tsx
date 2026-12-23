@@ -33,6 +33,7 @@ interface WordStyleEditorProps {
   customHeaderLines?: string[];
   headerExtraControls?: React.ReactNode;
   className?: string;
+  orientation?: 'portrait' | 'landscape';
 }
 
 const ALLOWED_TAGS = new Set([
@@ -142,7 +143,7 @@ function renderSafeRichNodes(html: string): React.ReactNode {
     } else if (tag === 'ul') {
       props.className = 'list-disc list-outside pl-7 my-1 space-y-1';
     } else if (tag === 'h3' || tag === 'h2') {
-      props.className = 'font-bold text-slate-900 mt-3 mb-1 text-[12pt]';
+      props.className = 'font-bold text-slate-900 mt-4 mb-3 text-[12pt]';
     } else if (tag === 'p' || tag === 'div') {
       props.className = safeStyle.textAlign
         ? 'my-1 leading-relaxed'
@@ -199,6 +200,7 @@ export const WordStyleEditor: React.FC<WordStyleEditorProps> = ({
   customHeaderLines,
   headerExtraControls,
   className = '',
+  orientation = 'portrait',
 }) => {
   const editorRef = useRef<HTMLDivElement>(null);
   const { confirmAction } = useConfirm();
@@ -285,14 +287,24 @@ export const WordStyleEditor: React.FC<WordStyleEditorProps> = ({
   const teacherDisplay = formatPersonName(settings.teacherName) || '-';
 
   return (
-    <section className={`report-sub-section report-portrait-section ${className}`}>
+    <section
+      className={`report-sub-section ${
+        orientation === 'landscape' ? 'report-landscape-section' : 'report-portrait-section'
+      } ${className}`}
+    >
       {/* Editor Toolbar Header (hidden on print) */}
       <div className="print:hidden mb-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-700">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-900 dark:text-white">{title}</span>
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-              Potrait
+            <span
+              className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                orientation === 'landscape'
+                  ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
+                  : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+              }`}
+            >
+              {orientation === 'landscape' ? 'Lanskap' : 'Potrait'}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">

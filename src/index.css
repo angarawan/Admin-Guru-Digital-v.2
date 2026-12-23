@@ -25,16 +25,40 @@
 @page {
   size: A4;
   margin: 2.5cm 2.5cm 3cm 2.5cm;
+  @bottom-center {
+    content: counter(page);
+    font-family: "Times New Roman", Times, Georgia, serif;
+    font-size: 10pt;
+    color: #0f172a;
+    vertical-align: top;
+    padding-top: 8pt;
+  }
 }
 
 @page landscape_page {
   size: A4 landscape;
   margin: 2.5cm 2.5cm 3cm 2.5cm;
+  @bottom-center {
+    content: counter(page);
+    font-family: "Times New Roman", Times, Georgia, serif;
+    font-size: 10pt;
+    color: #0f172a;
+    vertical-align: top;
+    padding-top: 8pt;
+  }
 }
 
 @page portrait_page {
   size: A4 portrait;
   margin: 2.5cm 2.5cm 3cm 2.5cm;
+  @bottom-center {
+    content: counter(page);
+    font-family: "Times New Roman", Times, Georgia, serif;
+    font-size: 10pt;
+    color: #0f172a;
+    vertical-align: top;
+    padding-top: 8pt;
+  }
 }
 
 @media print {
@@ -318,6 +342,9 @@
   @page cover_page {
     size: A4 portrait;
     margin: 0;
+    @bottom-center {
+      content: none;
+    }
   }
 
   .report-cover-uploaded {
@@ -341,4 +368,13 @@
     font-size: 10.5pt !important;
     line-height: 1.32 !important;
   }
+}
+
+/* Consistent 1-line space below subheadings and content blocks */
+.report-document-tnr h3:not(td h3):not(th h3):not(.official-signature-block h3):not(.report-stacked-heading h3),
+.report-document-tnr h4:not(td h4):not(th h4):not(.official-signature-block h4):not(.report-stacked-heading h4) {
+  margin-bottom: 0.85em !important;
+}
+.report-document-tnr .report-subheading-gap {
+  margin-bottom: 1em !important;
 }

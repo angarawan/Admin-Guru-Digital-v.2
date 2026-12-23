@@ -430,6 +430,37 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
             storageKey={STORAGE_KEYS.IMPLEMENTATION_TOC}
             defaultItems={IMPLEMENTATION_TOC_DEFAULTS}
             numbered
+            autoPages={(() => {
+              let cursor = 1;
+              const p1 = cursor; // Modul Ajar
+              cursor += 1;
+              const p2 = cursor; // LKM
+              cursor += 1;
+              const p3 = cursor; // Jurnal mengajar
+              cursor += Math.max(1, Math.ceil(Math.max(filteredJournals.length, 1) / 14));
+              const p4 = cursor; // Daftar hadir
+              cursor += Math.max(1, perClassAttendanceReports.length);
+              const p5 = cursor; // Tindak lanjut / mentoring
+              cursor += Math.max(1, Math.ceil(Math.max(filteredMentoring.length, 1) / 6));
+              const p6 = cursor; // Umpan balik LKM
+              cursor += 1;
+              const p7 = cursor; // Refleksi murid
+              cursor += Math.max(1, Math.ceil(Math.max(filteredReflections.length, 1) / 5));
+              const p8 = cursor; // Refleksi guru
+              cursor += 1;
+              const p9 = cursor; // Dokumentasi foto
+              return {
+                'impl-1': String(p1),
+                'impl-2': String(p2),
+                'impl-3': String(p3),
+                'impl-4': String(p4),
+                'impl-5': String(p5),
+                'impl-6': String(p6),
+                'impl-7': String(p7),
+                'impl-8': String(p8),
+                'impl-9': String(p9),
+              };
+            })()}
             className={activeTab === 'daftar_isi' ? 'report-first-section' : ''}
           />
         )}

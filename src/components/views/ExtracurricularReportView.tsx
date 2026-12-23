@@ -648,6 +648,36 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
           >
             <WatermarkLayer />
             <div className="relative z-10">
+              <div className="print:hidden mb-4 flex justify-end font-sans">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const absenPages =
+                      state.attendanceAttachment?.fileType === 'pdf' &&
+                      state.attendanceAttachment.pdfPages?.length
+                        ? state.attendanceAttachment.pdfPages.length
+                        : 1;
+                    const docPages = Math.max(1, Math.ceil(state.photos.length / 2));
+                    updateState({
+                      tocPages: {
+                        materi: '1',
+                        tujuan: '1',
+                        target: '1',
+                        harapan: '2',
+                        uraian: '2',
+                        sarpras: '2',
+                        absen: '3',
+                        dokumentasi: String(3 + absenPages),
+                        penutup: String(3 + absenPages + docPages),
+                      },
+                    });
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Urutkan Otomatis
+                </button>
+              </div>
               <h2 className="text-[12pt] font-bold uppercase text-center text-slate-900 mb-8 tracking-wide">
                 DAFTAR ISI
               </h2>
@@ -1057,26 +1087,28 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
                 />
               </div>
 
-              {/* 3-Column Pembina Ekstrakurikuler Signatures matching PDF page 10 */}
-              <div className="official-signature-block pt-4 text-[12pt] break-inside-avoid break-before-avoid print:break-before-avoid">
-                <div className="text-right mb-2 pr-4 text-[12pt]">
+              {/* 3-Column Pembina Ekstrakurikuler Signatures above Kepala Sekolah — compact single-line names & NIPs */}
+              <div className="official-signature-block pt-4 break-inside-avoid break-before-avoid print:break-before-avoid">
+                <div className="text-right mb-2 pr-1 text-[10.5pt] print:text-[9.5pt]">
                   Tejakula, {formatIndoDate(reportDate)}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-4 items-start text-left text-[12pt]">
+                <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-x-2 print:gap-x-1.5 gap-y-4 items-start text-left text-[9pt] print:text-[7.2pt] leading-[1.3] tracking-tight">
                   {state.pembina.map((p, idx) => (
-                    <div key={idx} className="space-y-1 text-[12pt]">
-                      <div>Pembina Ekstrakurikuler</div>
-                      <div className="relative h-14">
+                    <div key={idx} className="min-w-0 space-y-0.5">
+                      <div className="whitespace-nowrap">Pembina Ekstrakurikuler</div>
+                      <div className="relative h-11 print:h-10">
                         {p.signatureUrl && (
                           <img
                             src={p.signatureUrl}
                             alt={`TTD ${p.name}`}
-                            className="pointer-events-none select-none absolute left-2 -top-2 h-16 w-auto object-contain z-10"
+                            className="pointer-events-none select-none absolute left-1 -top-1.5 h-14 print:h-12 w-auto object-contain z-10"
                           />
                         )}
                       </div>
-                      <div className="relative z-10 text-[12pt]">
-                        <span className="hidden print:inline font-bold">{p.name}</span>
+                      <div className="relative z-10">
+                        <span className="hidden print:inline font-bold underline underline-offset-2 whitespace-nowrap">
+                          {p.name}
+                        </span>
                         <input
                           type="text"
                           value={p.name}
@@ -1090,10 +1122,10 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
                             updateState({ pembina: next });
                           }}
                           placeholder={`Nama Pembina ${idx + 1}`}
-                          className="print:hidden w-full font-bold border border-slate-200 rounded px-1.5 py-0.5 text-[12pt]"
+                          className="print:hidden w-full font-bold border border-slate-200 rounded px-1.5 py-0.5 text-[10pt]"
                         />
-                        <div className="text-[12pt]">
-                          <span className="hidden print:inline">
+                        <div className="mt-0.5">
+                          <span className="hidden print:inline whitespace-nowrap">
                             {formatNipLine(p.nip, idx === 2 ? 'NIPPPK' : 'NIP', '-')}
                           </span>
                           <input
@@ -1109,7 +1141,7 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
                               updateState({ pembina: next });
                             }}
                             placeholder="NIP / NIPPPK"
-                            className="print:hidden w-full border border-slate-200 rounded px-1.5 py-0.5 text-[11pt] mt-0.5"
+                            className="print:hidden w-full border border-slate-200 rounded px-1.5 py-0.5 text-[9.5pt] mt-0.5"
                           />
                         </div>
                       </div>

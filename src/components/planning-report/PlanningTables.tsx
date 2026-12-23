@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Trash2, Upload } from 'lucide-react';
+import { Plus, Trash2, Upload, RotateCcw } from 'lucide-react';
 import {
   AppSettings,
   ClassItem,
@@ -284,11 +284,24 @@ const UploadMiniButton: React.FC<{
 export const DaftarIsiSection: React.FC<{
   tocPages: Record<string, string>;
   onUpdatePage: (id: string, value: string) => void;
+  onAutoFill?: () => void;
   className?: string;
-}> = ({ tocPages, onUpdatePage, className = '' }) => (
+}> = ({ tocPages, onUpdatePage, onAutoFill, className = '' }) => (
   <section
     className={`report-sub-section report-portrait-section py-8 px-6 sm:px-10 ${className}`}
   >
+    {onAutoFill && (
+      <div className="print:hidden flex justify-end max-w-2xl mx-auto mb-4 font-sans">
+        <button
+          type="button"
+          onClick={onAutoFill}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          Urutkan Otomatis
+        </button>
+      </div>
+    )}
     <h2 className="text-[12pt] font-bold uppercase text-center text-slate-900 mb-8 tracking-wide">
       DAFTAR ISI
     </h2>

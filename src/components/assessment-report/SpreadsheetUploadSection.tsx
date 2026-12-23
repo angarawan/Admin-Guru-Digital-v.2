@@ -86,6 +86,7 @@ interface SpreadsheetUploadSectionProps {
   footnoteLines?: React.ReactNode;
   className?: string;
   controlsExtra?: React.ReactNode;
+  orientation?: 'landscape' | 'portrait';
 }
 
 function buildTemplateWorkbook(
@@ -424,6 +425,7 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
   footnoteLines,
   className = '',
   controlsExtra,
+  orientation = 'landscape',
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { confirmAction } = useConfirm();
@@ -643,7 +645,11 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
   const isPdfData = data?.fileType === 'pdf' && Array.isArray(data.pdfPages) && data.pdfPages.length > 0;
 
   return (
-    <section className={`report-sub-section report-landscape-section ${className}`}>
+    <section
+      className={`report-sub-section ${
+        orientation === 'portrait' ? 'report-portrait-section' : 'report-landscape-section'
+      } ${className}`}
+    >
       {/* Upload & Template Controls (hidden when printing) */}
       <div className="print:hidden mb-4 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3 font-sans">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
@@ -655,8 +661,14 @@ export const SpreadsheetUploadSection: React.FC<SpreadsheetUploadSectionProps> =
                 <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
               )}
               <span className="text-xs font-bold text-slate-900 dark:text-white">{title}</span>
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
-                Lanskap
+              <span
+                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                  orientation === 'portrait'
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                    : 'bg-indigo-100 text-indigo-800 border-indigo-200'
+                }`}
+              >
+                {orientation === 'portrait' ? 'Potrait' : 'Lanskap'}
               </span>
             </div>
             <p className="text-[11px] text-slate-600 dark:text-slate-400">{description}</p>

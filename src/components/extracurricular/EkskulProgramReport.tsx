@@ -8,6 +8,7 @@ import {
   CheckSquare,
   Plus,
   Trash2,
+  RotateCcw,
 } from 'lucide-react';
 import { AppSettings } from '../../types';
 import { STORAGE_KEYS } from '../../services/storageKeys';
@@ -676,6 +677,47 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
         >
           <WatermarkLayer />
           <div className="relative z-10">
+            <div className="print:hidden flex justify-end max-w-2xl mx-auto mb-4 font-sans">
+              <button
+                type="button"
+                onClick={() => {
+                  const orgRowsCount = state.orgRoles.reduce(
+                    (acc, r) => acc + Math.max(1, r.members.split('\n').filter((m) => m.trim()).length),
+                    0
+                  );
+                  const orgPages = Math.max(1, Math.ceil(orgRowsCount / 28));
+                  const materiPages = Math.max(1, Math.ceil(Math.max(state.materiGroups.length, 1) / 3));
+                  const schedRows =
+                    semester === 'Genap' ? state.scheduleRowsGenap : state.scheduleRowsGanjil;
+                  const schedPages = Math.max(1, Math.ceil(Math.max(schedRows.length, 1) / 18));
+                  const bab1 = 1;
+                  const bab2 = bab1 + 1;
+                  const waktu = bab2 + orgPages;
+                  const materi = waktu;
+                  const prog = materi + materiPages;
+                  const penutup = prog + schedPages;
+                  onUpdateState({
+                    tocPages: {
+                      kata_pengantar: 'i',
+                      daftar_isi: 'ii',
+                      bab1: String(bab1),
+                      latar_belakang: String(bab1),
+                      maksud_tujuan: String(bab1),
+                      bab2: String(bab2),
+                      pengorganisasian: String(bab2),
+                      waktu_tempat: String(waktu),
+                      materi: String(materi),
+                      program_kegiatan: String(prog),
+                      penutup: String(penutup),
+                    },
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Urutkan Otomatis
+              </button>
+            </div>
             <h2 className="text-[12pt] font-bold uppercase text-center text-slate-900 mb-8 tracking-wide">
               DAFTAR ISI
             </h2>
@@ -1274,26 +1316,28 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
               />
             </div>
 
-            {/* 3-Column Pembina Ekstrakurikuler Signatures matching PDF page 9 */}
-            <div className="official-signature-block pt-6 text-[12pt] break-inside-avoid break-before-avoid print:break-before-avoid">
-              <div className="text-right mb-2 pr-4 text-[12pt]">
+            {/* 3-Column Pembina Ekstrakurikuler Signatures above Kepala Sekolah — compact single-line names & NIPs */}
+            <div className="official-signature-block pt-6 break-inside-avoid break-before-avoid print:break-before-avoid">
+              <div className="text-right mb-2 pr-1 text-[10.5pt] print:text-[9.5pt]">
                 Tejakula, {formatIndoDate(reportDate)}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-4 items-start text-left text-[12pt]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-x-2 print:gap-x-1.5 gap-y-4 items-start text-left text-[9pt] print:text-[7.2pt] leading-[1.3] tracking-tight">
                 {pembina.map((p, idx) => (
-                  <div key={idx} className="space-y-1 text-[12pt]">
-                    <div>Pembina Ekstrakurikuler</div>
-                    <div className="relative h-14">
+                  <div key={idx} className="min-w-0 space-y-0.5">
+                    <div className="whitespace-nowrap">Pembina Ekstrakurikuler</div>
+                    <div className="relative h-11 print:h-10">
                       {p.signatureUrl && (
                         <img
                           src={p.signatureUrl}
                           alt={`TTD ${p.name}`}
-                          className="pointer-events-none select-none absolute left-2 -top-2 h-16 w-auto object-contain z-10"
+                          className="pointer-events-none select-none absolute left-1 -top-1.5 h-14 print:h-12 w-auto object-contain z-10"
                         />
                       )}
                     </div>
-                    <div className="relative z-10 text-[12pt]">
-                      <span className="hidden print:inline font-bold">{p.name}</span>
+                    <div className="relative z-10">
+                      <span className="hidden print:inline font-bold underline underline-offset-2 whitespace-nowrap">
+                        {p.name}
+                      </span>
                       <input
                         type="text"
                         value={p.name}
@@ -1307,10 +1351,10 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
                           onPembinaChange(next);
                         }}
                         placeholder={`Nama Pembina ${idx + 1}`}
-                        className="print:hidden w-full font-bold border border-slate-200 rounded px-1.5 py-0.5 text-[12pt]"
+                        className="print:hidden w-full font-bold border border-slate-200 rounded px-1.5 py-0.5 text-[10pt]"
                       />
-                      <div className="text-[12pt]">
-                        <span className="hidden print:inline">
+                      <div className="mt-0.5">
+                        <span className="hidden print:inline whitespace-nowrap">
                           {formatNipLine(p.nip, idx === 2 ? 'NIPPPK' : 'NIP', '-')}
                         </span>
                         <input
@@ -1326,7 +1370,7 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
                             onPembinaChange(next);
                           }}
                           placeholder="NIP / NIPPPK"
-                          className="print:hidden w-full border border-slate-200 rounded px-1.5 py-0.5 text-[11pt] mt-0.5"
+                          className="print:hidden w-full border border-slate-200 rounded px-1.5 py-0.5 text-[9.5pt] mt-0.5"
                         />
                       </div>
                     </div>

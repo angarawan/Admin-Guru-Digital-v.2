@@ -12,6 +12,7 @@ interface ReportDaftarIsiPageProps {
   defaultItems: DaftarIsiItem[];
   numbered?: boolean;
   className?: string;
+  autoPages?: Record<string, string>;
 }
 
 function loadItems(storageKey: string, defaultItems: DaftarIsiItem[]): DaftarIsiItem[] {
@@ -41,6 +42,7 @@ export const ReportDaftarIsiPage: React.FC<ReportDaftarIsiPageProps> = ({
   defaultItems,
   numbered = false,
   className = '',
+  autoPages,
 }) => {
   const [items, setItems] = useState<DaftarIsiItem[]>(() =>
     loadItems(storageKey, defaultItems)
@@ -51,7 +53,20 @@ export const ReportDaftarIsiPage: React.FC<ReportDaftarIsiPageProps> = ({
     saveItems(storageKey, next);
   };
 
+  const applyAutoPages = () => {
+    if (!autoPages) return;
+    updateItems(
+      items.map((it) => (autoPages[it.id] ? { ...it, page: autoPages[it.id] } : it))
+    );
+  };
+
   const handleReset = () => {
+    if (autoPages) {
+      updateItems(
+        defaultItems.map((it) => (autoPages[it.id] ? { ...it, page: autoPages[it.id] } : it))
+      );
+      return;
+    }
     updateItems(defaultItems);
   };
 
@@ -69,9 +84,19 @@ export const ReportDaftarIsiPage: React.FC<ReportDaftarIsiPageProps> = ({
       {/* Controls (hidden on print) */}
       <div className="print:hidden mb-6 p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 font-sans">
         <span className="text-xs text-slate-700 font-medium">
-          Edit judul item atau nomor halaman Daftar Isi sesuai hasil cetak PDF.
+          Nomor halaman tercetak otomatis; klik <strong>Urutkan Otomatis</strong> untuk menyamakan Daftar Isi.
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {autoPages && (
+            <button
+              type="button"
+              onClick={applyAutoPages}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Urutkan Otomatis
+            </button>
+          )}
           <button
             type="button"
             onClick={handleAdd}

@@ -29,4 +29,9 @@ export const STORAGE_KEYS = {
   EXTRACURRICULAR_PROGRAM_REPORT: 'agd_extracurricular_program_report_v1',
   IMPLEMENTATION_TOC: 'agd_implementation_toc_v1',
   ASSESSMENT_TOC: 'agd_assessment_toc_v1',
+  ASSESSMENT_STS_SHEETS: 'agd_assessment_sts_sheets_v1',
+  ASSESSMENT_STS_META: 'agd_assessment_sts_meta_v1',
+  ASSESSMENT_STS_RTL: 'agd_assessment_sts_rtl_v1',
+  ASSESSMENT_STS_DOCS: 'agd_assessment_sts_docs_v1',
+  ASSESSMENT_STS_TOC: 'agd_assessment_sts_toc_v1',
 } as const;

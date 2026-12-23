@@ -13,6 +13,7 @@ import {
   Upload,
   AlertCircle,
   Download,
+  RotateCcw,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -496,16 +497,42 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
 
   const show = (tab: Exclude<HomeroomTab, 'all'>) => activeTab === 'all' || activeTab === tab;
 
-  const tabs: { id: HomeroomTab; label: string; icon: React.ElementType }[] = [
+  const tabs: { id: HomeroomTab; label: string; icon: React.ElementType; orient?: string }[] = [
     { id: 'all', label: 'Laporan Lengkap', icon: BookOpen },
     { id: 'cover', label: 'Cover', icon: BookOpen },
-    { id: 'daftar_isi', label: 'Daftar Isi', icon: List },
-    { id: 'absen', label: 'Rekap Absen', icon: CalendarCheck },
-    { id: 'perkembangan', label: 'Perkembangan Murid', icon: Users },
-    { id: 'inventaris', label: 'Kondisi & Inventaris', icon: Camera },
-    { id: 'struktur', label: 'Struktur & 7K', icon: LayoutGrid },
-    { id: 'jumat_sehat', label: 'Jumat Sehat', icon: Sparkles },
+    { id: 'daftar_isi', label: 'Daftar Isi', icon: List, orient: 'Potrait' },
+    { id: 'absen', label: 'Rekap Absen', icon: CalendarCheck, orient: 'Potrait' },
+    { id: 'perkembangan', label: 'Perkembangan Murid', icon: Users, orient: 'Lanskap' },
+    { id: 'inventaris', label: 'Kondisi & Inventaris', icon: Camera, orient: 'Lanskap' },
+    { id: 'struktur', label: 'Struktur & 7K', icon: LayoutGrid, orient: 'Lanskap' },
+    { id: 'jumat_sehat', label: 'Jumat Sehat', icon: Sparkles, orient: 'Lanskap' },
   ];
+
+  const handleAutoFillToc = () => {
+    const absenPages = state.attendanceAttachment
+      ? Math.max(
+          1,
+          state.attendanceAttachment.fileType === 'pdf'
+            ? state.attendanceAttachment.pdfPages?.length || 1
+            : Math.ceil((state.attendanceAttachment.rows?.length || 1) / 36)
+        )
+      : Math.max(1, Math.ceil(Math.max(classStudents.length, 1) / 36));
+    const perkembanganPages = Math.max(1, Math.ceil(Math.max(state.developmentRows.length, 1) / 10));
+    const inventarisPages = Math.max(1, Math.ceil(Math.max(state.inventarisPhotos.length, 1) / 2));
+    const strukturPages = Math.max(1, Math.ceil(Math.max(state.strukturPhotos.length, 1) / 2));
+    let cursor = 1;
+    const next: Record<string, string> = {};
+    next.absen = String(cursor);
+    cursor += absenPages;
+    next.perkembangan = String(cursor);
+    cursor += perkembanganPages;
+    next.inventaris = String(cursor);
+    cursor += inventarisPages;
+    next.struktur = String(cursor);
+    cursor += strukturPages;
+    next.jumat_sehat = String(cursor);
+    updateState({ tocPages: next });
+  };
 
   return (
     <div className="space-y-6 pb-12">
@@ -647,6 +674,17 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
                 >
                   <Icon className="w-3.5 h-3.5" />
                   {tab.label}
+                  {tab.orient && (
+                    <span
+                      className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wide ${
+                        isActive
+                          ? 'bg-white/25 text-white'
+                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {tab.orient}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -661,7 +699,7 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
         )}
       </div>
 
-      {/* Printable Document (Times New Roman 12pt, Landscape) */}
+      {/* Printable Document (Times New Roman 12pt; Portrait untuk Daftar Isi & Rekap Absen, Lanskap untuk lainnya) */}
       <div className="printable-area report-document-tnr bg-white text-slate-900 shadow-xl rounded-2xl p-6 sm:p-10 border border-slate-200 print:border-none print:shadow-none print:p-0 print:rounded-none space-y-10 print:space-y-0">
         {show('cover') && (
           <ReportCoverPage
@@ -678,14 +716,24 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
 
         {show('daftar_isi') && (
           <section
-            className={`report-sub-section report-landscape-section py-8 px-6 sm:px-10 ${
+            className={`report-sub-section report-portrait-section py-8 px-6 sm:px-10 ${
               activeTab === 'daftar_isi' ? 'report-first-section' : ''
             }`}
           >
+            <div className="print:hidden flex justify-end max-w-2xl mx-auto mb-4 font-sans">
+              <button
+                type="button"
+                onClick={handleAutoFillToc}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Urutkan Otomatis
+              </button>
+            </div>
             <h2 className="text-[12pt] font-bold uppercase text-center text-slate-900 mb-8 tracking-wide">
               DAFTAR ISI
             </h2>
-            <div className="max-w-3xl mx-auto text-[12pt] text-slate-900">
+            <div className="max-w-2xl mx-auto text-[12pt] text-slate-900">
               <div className="text-right font-semibold mb-3">Halaman</div>
               <div className="space-y-3">
                 {HOMEROOM_TOC.map((sec) => {
@@ -730,12 +778,13 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
               data={state.attendanceAttachment}
               allowPdf
               hideTemplateDownload
+              orientation="portrait"
               onChange={(next) => updateState({ attendanceAttachment: next })}
               className={activeTab === 'absen' ? 'report-first-section' : ''}
             />
           ) : (
             <section
-              className={`report-sub-section report-landscape-section ${
+              className={`report-sub-section report-portrait-section ${
                 activeTab === 'absen' ? 'report-first-section' : ''
               }`}
             >
@@ -1036,7 +1085,7 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
                 alt={`Kop Sekolah ${schoolDisplay}`}
                 className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
               />
-              <div className="text-center space-y-0.5 text-[12pt] text-slate-900">
+              <div className="report-stacked-heading text-center space-y-0.5 text-[12pt] text-slate-900">
                 <h2 className="font-bold uppercase">LAPORAN WALI KELAS</h2>
                 <h3 className="font-bold uppercase">{classNameDisplay}</h3>
                 <h3 className="font-bold uppercase">

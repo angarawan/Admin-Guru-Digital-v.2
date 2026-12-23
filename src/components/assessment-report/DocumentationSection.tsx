@@ -32,6 +32,7 @@ interface DocumentationSectionProps {
   items: DocumentationPhotoItem[];
   onChange: (next: DocumentationPhotoItem[]) => void;
   className?: string;
+  orientation?: 'portrait' | 'landscape';
 }
 
 function compressImageToDataUrl(file: File, maxWidth = 1000, quality = 0.78): Promise<string> {
@@ -70,6 +71,7 @@ export const DocumentationSection: React.FC<DocumentationSectionProps> = ({
   items,
   onChange,
   className = '',
+  orientation = 'portrait',
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { confirmAction } = useConfirm();
@@ -178,15 +180,25 @@ export const DocumentationSection: React.FC<DocumentationSectionProps> = ({
   const teacherDisplay = formatPersonName(settings.teacherName) || '-';
 
   return (
-    <section className={`report-sub-section report-portrait-section ${className}`}>
+    <section
+      className={`report-sub-section ${
+        orientation === 'landscape' ? 'report-landscape-section' : 'report-portrait-section'
+      } ${className}`}
+    >
       {/* Upload Form (hidden on print) */}
       <div className="print:hidden mb-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Camera className="w-4 h-4 text-sky-600 shrink-0" />
             <span className="text-xs font-bold text-slate-900 dark:text-white">{title}</span>
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-              Potrait
+            <span
+              className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                orientation === 'landscape'
+                  ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
+                  : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+              }`}
+            >
+              {orientation === 'landscape' ? 'Lanskap' : 'Potrait'}
             </span>
           </div>
           <span className="text-[11px] text-slate-500">

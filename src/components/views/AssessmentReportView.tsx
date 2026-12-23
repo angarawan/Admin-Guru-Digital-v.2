@@ -71,6 +71,8 @@ type AssessmentTab =
   | 'tindak_lanjut'
   | 'dokumentasi';
 
+type AssessmentMode = 'sas' | 'sts';
+
 const ASSESSMENT_TOC_DEFAULTS: DaftarIsiItem[] = [
   { id: 'asm-1', label: 'Kisi – kisi soal Formatif', page: '1' },
   { id: 'asm-2', label: 'Telaah Soal /Analisis Kualitatif', page: '5' },
@@ -80,6 +82,37 @@ const ASSESSMENT_TOC_DEFAULTS: DaftarIsiItem[] = [
   { id: 'asm-6', label: 'Rencana Tindak Lanjut', page: '24' },
   { id: 'asm-7', label: 'Dokumentasi Pelaksanaan Formatif', page: '27' },
 ];
+
+const ASSESSMENT_STS_TOC_DEFAULTS: DaftarIsiItem[] = [
+  { id: 'asm-1', label: 'Kisi – kisi soal Tengah Semester (STS)', page: '1' },
+  { id: 'asm-2', label: 'Telaah Soal /Analisis Kualitatif STS', page: '5' },
+  { id: 'asm-3', label: 'Soal Tengah Semester (STS)', page: '6' },
+  { id: 'asm-4', label: 'Analisis Kuantitatif hasil STS', page: '14' },
+  { id: 'asm-5', label: 'Daftar Nilai STS', page: '21' },
+  { id: 'asm-6', label: 'Rencana Tindak Lanjut STS', page: '24' },
+  { id: 'asm-7', label: 'Dokumentasi Pelaksanaan STS', page: '27' },
+];
+
+function getModeKeys(mode: AssessmentMode) {
+  if (mode === 'sts') {
+    return {
+      sheets: STORAGE_KEYS.ASSESSMENT_STS_SHEETS,
+      meta: STORAGE_KEYS.ASSESSMENT_STS_META,
+      rtl: STORAGE_KEYS.ASSESSMENT_STS_RTL,
+      docs: STORAGE_KEYS.ASSESSMENT_STS_DOCS,
+      toc: STORAGE_KEYS.ASSESSMENT_STS_TOC,
+      coverKey: 'penilaian_sts',
+    };
+  }
+  return {
+    sheets: STORAGE_KEYS.ASSESSMENT_REPORT_SHEETS,
+    meta: STORAGE_KEYS.ASSESSMENT_REPORT_META,
+    rtl: STORAGE_KEYS.ASSESSMENT_REPORT_RTL,
+    docs: STORAGE_KEYS.ASSESSMENT_REPORT_DOCS,
+    toc: STORAGE_KEYS.ASSESSMENT_TOC,
+    coverKey: 'penilaian',
+  };
+}
 
 type StoredSheetsMap = Record<
   'kisi_kisi' | 'instrumen_soal' | 'analisis_kuantitatif',
@@ -119,14 +152,14 @@ interface ComputedClassGradeReport {
   passedCount: number;
 }
 
-function loadStoredSheets(): StoredSheetsMap {
+function loadStoredSheets(storageKey: string): StoredSheetsMap {
   const empty: StoredSheetsMap = {
     kisi_kisi: null,
     instrumen_soal: null,
     analisis_kuantitatif: null,
   };
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.ASSESSMENT_REPORT_SHEETS);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return empty;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object') {
@@ -142,7 +175,11 @@ function loadStoredSheets(): StoredSheetsMap {
   return empty;
 }
 
-function loadDefaultMeta(settings: AppSettings, semester: string): AssessmentMetaState {
+function loadDefaultMeta(
+  settings: AppSettings,
+  semester: string,
+  mode: AssessmentMode = 'sas'
+): AssessmentMetaState {
   const school = formatSchoolName(settings.schoolName) || 'SMA Negeri 1 Tejakula';
   const subjectFull =
     formatSubjectTitle(settings.subject) || 'Pendidikan Jasmani, Olahraga dan Kesehatan';
@@ -158,23 +195,31 @@ function loadDefaultMeta(settings: AppSettings, semester: string): AssessmentMet
       alokasiWaktu: '75 Menit',
       kurikulum: 'Merdeka',
       bentukSoal: 'Pilihan Ganda',
-      jumlahSoal: '40',
+      jumlahSoal: mode === 'sts' ? '30' : '40',
     },
     instrumen: {
       mataPelajaran: subjectShort,
-      jumlahSoal: '40 Soal',
+      jumlahSoal: mode === 'sts' ? '30 Soal' : '40 Soal',
       penyusunSoal: teacher,
       penelaah: '',
     },
-    rtlSubtitle: `AKHIR SEMESTER ${semester.toUpperCase()}`,
+    rtlSubtitle:
+      mode === 'sts'
+        ? `TENGAH SEMESTER ${semester.toUpperCase()}`
+        : `AKHIR SEMESTER ${semester.toUpperCase()}`,
     rtlYear: academicYear,
   };
 }
 
-function loadStoredMeta(settings: AppSettings, semester: string): AssessmentMetaState {
-  const defaults = loadDefaultMeta(settings, semester);
+function loadStoredMeta(
+  settings: AppSettings,
+  semester: string,
+  storageKey: string,
+  mode: AssessmentMode = 'sas'
+): AssessmentMetaState {
+  const defaults = loadDefaultMeta(settings, semester, mode);
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.ASSESSMENT_REPORT_META);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     return {
@@ -188,17 +233,17 @@ function loadStoredMeta(settings: AppSettings, semester: string): AssessmentMeta
   }
 }
 
-function loadStoredRtl(): string {
+function loadStoredRtl(storageKey: string): string {
   try {
-    return localStorage.getItem(STORAGE_KEYS.ASSESSMENT_REPORT_RTL) || '';
+    return localStorage.getItem(storageKey) || '';
   } catch {
     return '';
   }
 }
 
-function loadStoredDocs(): DocumentationPhotoItem[] {
+function loadStoredDocs(storageKey: string): DocumentationPhotoItem[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.ASSESSMENT_REPORT_DOCS);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -481,6 +526,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
   attendance = [],
   settings,
 }) => {
+  const [assessmentMode, setAssessmentMode] = useState<AssessmentMode>('sas');
   const [activeTab, setActiveTab] = useState<AssessmentTab>('all');
   const [selectedClassId, setSelectedClassId] = useState<string>('all');
   const [selectedSemester, setSelectedSemester] = useState<string>(settings.semester || 'Ganjil');
@@ -488,12 +534,31 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
   const [reportDate, setReportDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
 
-  const [sheets, setSheets] = useState<StoredSheetsMap>(loadStoredSheets);
-  const [meta, setMeta] = useState<AssessmentMetaState>(() =>
-    loadStoredMeta(settings, settings.semester || 'Ganjil')
+  const modeKeys = getModeKeys(assessmentMode);
+
+  const [sheets, setSheets] = useState<StoredSheetsMap>(() =>
+    loadStoredSheets(STORAGE_KEYS.ASSESSMENT_REPORT_SHEETS)
   );
-  const [rtlContent, setRtlContent] = useState<string>(loadStoredRtl);
-  const [docs, setDocs] = useState<DocumentationPhotoItem[]>(loadStoredDocs);
+  const [meta, setMeta] = useState<AssessmentMetaState>(() =>
+    loadStoredMeta(settings, settings.semester || 'Ganjil', STORAGE_KEYS.ASSESSMENT_REPORT_META, 'sas')
+  );
+  const [rtlContent, setRtlContent] = useState<string>(() =>
+    loadStoredRtl(STORAGE_KEYS.ASSESSMENT_REPORT_RTL)
+  );
+  const [docs, setDocs] = useState<DocumentationPhotoItem[]>(() =>
+    loadStoredDocs(STORAGE_KEYS.ASSESSMENT_REPORT_DOCS)
+  );
+
+  const handleSwitchMode = (nextMode: AssessmentMode) => {
+    if (nextMode === assessmentMode) return;
+    const keys = getModeKeys(nextMode);
+    setAssessmentMode(nextMode);
+    setStorageWarning(null);
+    setSheets(loadStoredSheets(keys.sheets));
+    setMeta(loadStoredMeta(settings, selectedSemester, keys.meta, nextMode));
+    setRtlContent(loadStoredRtl(keys.rtl));
+    setDocs(loadStoredDocs(keys.docs));
+  };
 
   useEffect(() => {
     if (
@@ -508,7 +573,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
   const updateMeta = (next: AssessmentMetaState) => {
     setMeta(next);
     try {
-      localStorage.setItem(STORAGE_KEYS.ASSESSMENT_REPORT_META, JSON.stringify(next));
+      localStorage.setItem(modeKeys.meta, JSON.stringify(next));
     } catch {
       // ignore storage error
     }
@@ -520,7 +585,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
     setSheets((prev) => {
       const updated: StoredSheetsMap = { ...prev, [key]: next };
       try {
-        localStorage.setItem(STORAGE_KEYS.ASSESSMENT_REPORT_SHEETS, JSON.stringify(updated));
+        localStorage.setItem(modeKeys.sheets, JSON.stringify(updated));
       } catch {
         setStorageWarning(
           'Ukuran file terlalu besar untuk penyimpanan lokal browser. Data tetap tampil selama halaman belum dimuat ulang.'
@@ -534,7 +599,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
     setStorageWarning(null);
     setRtlContent(nextHtml);
     try {
-      localStorage.setItem(STORAGE_KEYS.ASSESSMENT_REPORT_RTL, nextHtml);
+      localStorage.setItem(modeKeys.rtl, nextHtml);
     } catch {
       setStorageWarning('Gagal menyimpan teks Rencana Tindak Lanjut ke penyimpanan lokal.');
     }
@@ -544,7 +609,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
     setStorageWarning(null);
     setDocs(nextDocs);
     try {
-      localStorage.setItem(STORAGE_KEYS.ASSESSMENT_REPORT_DOCS, JSON.stringify(nextDocs));
+      localStorage.setItem(modeKeys.docs, JSON.stringify(nextDocs));
     } catch {
       setStorageWarning(
         'Ruang penyimpanan lokal browser penuh untuk menyimpan terlalu banyak foto. Hapus sebagian foto atau gunakan ukuran lebih kecil.'
@@ -647,10 +712,37 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
     { id: 'kisi_kisi', label: '1. Kisi-kisi Soal', orientation: 'Lanskap', icon: ClipboardList },
     { id: 'instrumen_soal', label: '2. Instrumen Soal', orientation: 'Lanskap', icon: FileText },
     { id: 'analisis_kuantitatif', label: '3. Analisis Kualitatif/Kuantitatif', orientation: 'Lanskap', icon: BarChart3 },
-    { id: 'daftar_nilai', label: '4. Daftar Nilai', orientation: 'Potrait', icon: Award },
-    { id: 'tindak_lanjut', label: '5. Rencana Tindak Lanjut', orientation: 'Potrait', icon: PenLine },
-    { id: 'dokumentasi', label: '6. Dokumentasi', orientation: 'Potrait', icon: Camera },
+    { id: 'daftar_nilai', label: '4. Daftar Nilai', orientation: 'Lanskap', icon: Award },
+    { id: 'tindak_lanjut', label: '5. Rencana Tindak Lanjut', orientation: 'Lanskap', icon: PenLine },
+    { id: 'dokumentasi', label: '6. Dokumentasi', orientation: 'Lanskap', icon: Camera },
   ];
+
+  const estimateSheetPages = (s: UploadedSheetData | null, fallback: number) =>
+    s?.fileType === 'pdf' && s.pdfPages?.length
+      ? s.pdfPages.length
+      : s?.rows?.length
+      ? Math.max(1, Math.ceil(s.rows.length / 26))
+      : fallback;
+
+  const autoTocPages = useMemo<Record<string, string>>(() => {
+    let p = 1;
+    const p1 = p; p += estimateSheetPages(sheets.kisi_kisi, 1);
+    const p2 = p; p += estimateSheetPages(sheets.instrumen_soal, 1);
+    const p3 = p;
+    const p4 = p; p += estimateSheetPages(sheets.analisis_kuantitatif, 1);
+    const p5 = p; p += Math.max(1, classGradeReports.length);
+    const p6 = p; p += 1;
+    const p7 = p;
+    return {
+      'asm-1': String(p1),
+      'asm-2': String(p2),
+      'asm-3': String(p3),
+      'asm-4': String(p4),
+      'asm-5': String(p5),
+      'asm-6': String(p6),
+      'asm-7': String(p7),
+    };
+  }, [sheets, classGradeReports.length]);
 
   const showSection = (id: Exclude<AssessmentTab, 'all'>) =>
     activeTab === 'all' || activeTab === id;
@@ -702,13 +794,39 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                 Portofolio Laporan Penilaian
               </span>
               <h1 className="text-2xl font-black tracking-tight text-white">
-                Laporan Penilaian
+                {assessmentMode === 'sts'
+                  ? 'Laporan Penilaian Tengah Semester (STS)'
+                  : 'Laporan Penilaian (Formatif / SAS)'}
               </h1>
               <p className="text-xs text-emerald-100 max-w-2xl mt-1 leading-relaxed">
-                Dilengkapi Cover resmi, Kisi-kisi Soal, Lembar Telaah/Instrumen Soal, Hasil
-                Analisis (PDF/Excel), Daftar Nilai per kelas sesuai Rekap Nilai, Rencana Tindak
-                Lanjut, dan Dokumentasi Foto dalam font Times New Roman 12.
+                Dilengkapi Cover resmi, Daftar Isi otomatis, Kisi-kisi Soal, Lembar Telaah/Instrumen
+                Soal, Hasil Analisis (PDF/Foto/Excel), Daftar Nilai per kelas, Rencana Tindak Lanjut,
+                dan Dokumentasi. Semua halaman menggunakan ukuran A4 Lanskap (kecuali Cover &amp; Daftar Isi).
               </p>
+              <div className="flex flex-wrap gap-2 mt-3">
+                <button
+                  type="button"
+                  onClick={() => handleSwitchMode('sas')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                    assessmentMode === 'sas'
+                      ? 'bg-white text-emerald-800 border-white shadow-sm'
+                      : 'bg-white/10 text-white border-white/25 hover:bg-white/20'
+                  }`}
+                >
+                  Formatif / Akhir Semester (SAS)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchMode('sts')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                    assessmentMode === 'sts'
+                      ? 'bg-white text-emerald-800 border-white shadow-sm'
+                      : 'bg-white/10 text-white border-white/25 hover:bg-white/20'
+                  }`}
+                >
+                  Penilaian Tengah Semester (STS)
+                </button>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
@@ -843,8 +961,12 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
         {/* ======================= COVER RESMI (POTRAIT) ======================= */}
         {showSection('cover') && (
           <ReportCoverPage
-            coverKey="penilaian"
-            title="LAPORAN PENILAIAN"
+            coverKey={modeKeys.coverKey}
+            title={
+              assessmentMode === 'sts'
+                ? 'LAPORAN PENILAIAN TENGAH SEMESTER (STS)'
+                : 'LAPORAN PENILAIAN'
+            }
             subtitle={subjectFullDisplay}
             settings={settings}
             semester={selectedSemester}
@@ -856,8 +978,12 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
         {/* ======================= DAFTAR ISI (POTRAIT) ======================= */}
         {showSection('daftar_isi') && (
           <ReportDaftarIsiPage
-            storageKey={STORAGE_KEYS.ASSESSMENT_TOC}
-            defaultItems={ASSESSMENT_TOC_DEFAULTS}
+            key={assessmentMode}
+            storageKey={modeKeys.toc}
+            defaultItems={
+              assessmentMode === 'sts' ? ASSESSMENT_STS_TOC_DEFAULTS : ASSESSMENT_TOC_DEFAULTS
+            }
+            autoPages={autoTocPages}
             className={activeTab === 'daftar_isi' ? 'report-first-section' : ''}
           />
         )}
@@ -1050,7 +1176,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
           />
         )}
 
-        {/* ======================= 4. DAFTAR NILAI PER KELAS (POTRAIT, IDENTITAS SESUAI REKAP NILAI) ======================= */}
+        {/* ======================= 4. DAFTAR NILAI PER KELAS (LANSKAP) ======================= */}
         {showSection('daftar_nilai') && (
           <div className={activeTab === 'daftar_nilai' ? 'report-first-section' : ''}>
             {classGradeReports.length > 0 ? (
@@ -1060,7 +1186,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                 return (
                   <section
                     key={rep.classItem.id}
-                    className={`report-sub-section report-portrait-section ${
+                    className={`report-sub-section report-landscape-section ${
                       classIdx > 0
                         ? 'mt-10 pt-8 border-t border-dashed border-slate-300 print:mt-0 print:pt-0 print:border-none report-class-page-break'
                         : ''
@@ -1222,7 +1348,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                 );
               })
             ) : (
-              <section className="report-sub-section report-portrait-section">
+              <section className="report-sub-section report-landscape-section">
                 <div className="p-8 text-center border border-dashed border-slate-300 rounded-lg text-slate-500 text-[12pt]">
                   Belum ada data kelas yang tersedia untuk menampilkan Daftar Nilai.
                 </div>
@@ -1231,10 +1357,16 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
           </div>
         )}
 
-        {/* ======================= 5. RENCANA TINDAK LANJUT (POTRAIT) ======================= */}
+        {/* ======================= 5. RENCANA TINDAK LANJUT (LANSKAP) ======================= */}
         {showSection('tindak_lanjut') && (
           <WordStyleEditor
-            title="Rencana Tindak Lanjut"
+            key={`rtl-${assessmentMode}`}
+            title={
+              assessmentMode === 'sts'
+                ? 'Rencana Tindak Lanjut STS'
+                : 'Rencana Tindak Lanjut'
+            }
+            orientation="landscape"
             settings={settings}
             semester={selectedSemester}
             reportDate={reportDate}
@@ -1242,7 +1374,12 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
             onChange={handleUpdateRtl}
             customHeaderLines={[
               'RENCANA TINDAK LANJUT',
-              `HASIL ANALISIS SUMATIF ${meta.rtlSubtitle.trim() || `AKHIR SEMESTER ${selectedSemester.toUpperCase()}`}`,
+              `HASIL ANALISIS SUMATIF ${
+                meta.rtlSubtitle.trim() ||
+                (assessmentMode === 'sts'
+                  ? `TENGAH SEMESTER ${selectedSemester.toUpperCase()}`
+                  : `AKHIR SEMESTER ${selectedSemester.toUpperCase()}`)
+              }`,
               `TAHUN AJARAN ${meta.rtlYear.trim() || settings.academicYear || '2026/2027'}`,
             ]}
             headerExtraControls={
@@ -1255,7 +1392,11 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                     type="text"
                     value={meta.rtlSubtitle}
                     onChange={(e) => updateMeta({ ...meta, rtlSubtitle: e.target.value })}
-                    placeholder="AKHIR SEMESTER GANJIL"
+                    placeholder={
+                      assessmentMode === 'sts'
+                        ? 'TENGAH SEMESTER GANJIL'
+                        : 'AKHIR SEMESTER GANJIL'
+                    }
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white text-slate-900 font-semibold"
                   />
                 </div>
@@ -1277,10 +1418,15 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
           />
         )}
 
-        {/* ======================= 6. DOKUMENTASI FOTO (POTRAIT) ======================= */}
+        {/* ======================= 6. DOKUMENTASI FOTO / PDF (LANSKAP) ======================= */}
         {showSection('dokumentasi') && (
           <DocumentationSection
-            title="Dokumentasi"
+            title={
+              assessmentMode === 'sts'
+                ? 'Dokumentasi Penilaian Tengah Semester (STS)'
+                : 'Dokumentasi'
+            }
+            orientation="landscape"
             settings={settings}
             semester={selectedSemester}
             reportDate={reportDate}
