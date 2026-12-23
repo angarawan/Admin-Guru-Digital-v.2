@@ -246,7 +246,7 @@ export const ReportCoverPage: React.FC<ReportCoverPageProps> = ({
 
           {/* Identitas Penyusun & Pengesahan */}
           <div className="border border-slate-400 rounded-md p-6 print:p-5 max-w-xl mx-auto w-full text-[12pt] bg-slate-50/60 print:bg-white">
-            <table className="w-full text-slate-900">
+            <table className="report-cover-table w-full text-slate-900">
               <tbody>
                 <tr>
                   <td className="py-1 pr-3 font-semibold text-slate-700 whitespace-nowrap align-top w-48">

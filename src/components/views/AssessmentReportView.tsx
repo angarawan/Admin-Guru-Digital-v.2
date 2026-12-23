@@ -183,7 +183,6 @@ function loadDefaultMeta(
   const school = formatSchoolName(settings.schoolName) || 'SMA Negeri 1 Tejakula';
   const subjectFull =
     formatSubjectTitle(settings.subject) || 'Pendidikan Jasmani, Olahraga dan Kesehatan';
-  const subjectShort = settings.subject?.trim() || 'PJOK';
   const teacher = formatPersonName(settings.teacherName) || '-';
   const academicYear = settings.academicYear || '2026/2027';
 
@@ -198,7 +197,7 @@ function loadDefaultMeta(
       jumlahSoal: mode === 'sts' ? '30' : '40',
     },
     instrumen: {
-      mataPelajaran: subjectShort,
+      mataPelajaran: subjectFull,
       jumlahSoal: mode === 'sts' ? '30 Soal' : '40 Soal',
       penyusunSoal: teacher,
       penelaah: '',
@@ -359,39 +358,101 @@ function computeClassGrades(params: {
   });
 
   if (untaggedSkills.length > 0 || untaggedFormative.length > 0) {
-    let nextTp = 1;
     const normTopic = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
-    const pTopics = new Map<string, SkillAssessment[]>();
-    untaggedSkills.forEach((r) => {
-      const k = normTopic(r.topic || 'Umum');
-      const arr = pTopics.get(k) || [];
-      arr.push(r);
-      pTopics.set(k, arr);
+    const praktekMap = new Map<
+      string,
+      { topic: string; earliestDate: string; records: SkillAssessment[] }
+    >();
+    untaggedSkills.forEach((rec) => {
+      const raw = (rec.topic || 'Praktik').trim();
+      const key = normTopic(raw);
+      const existing = praktekMap.get(key);
+      if (existing) {
+        existing.records.push(rec);
+        if (rec.date && rec.date < existing.earliestDate) existing.earliestDate = rec.date;
+      } else {
+        praktekMap.set(key, {
+          topic: raw,
+          earliestDate: rec.date || '9999-99-99',
+          records: [rec],
+        });
+      }
     });
-    const fTopics = new Map<string, KnowledgeAssessment[]>();
-    untaggedFormative.forEach((r) => {
-      const k = normTopic(r.topic || 'Umum');
-      const arr = fTopics.get(k) || [];
-      arr.push(r);
-      fTopics.set(k, arr);
+    const praktekGroups = Array.from(praktekMap.values()).sort((a, b) =>
+      a.earliestDate.localeCompare(b.earliestDate)
+    );
+
+    const formatifMap = new Map<
+      string,
+      { topic: string; earliestDate: string; records: KnowledgeAssessment[] }
+    >();
+    untaggedFormative.forEach((rec) => {
+      const raw = (rec.topic || 'Formatif').trim();
+      const key = normTopic(raw);
+      const existing = formatifMap.get(key);
+      if (existing) {
+        existing.records.push(rec);
+        if (rec.date && rec.date < existing.earliestDate) existing.earliestDate = rec.date;
+      } else {
+        formatifMap.set(key, {
+          topic: raw,
+          earliestDate: rec.date || '9999-99-99',
+          records: [rec],
+        });
+      }
+    });
+    const formatifGroups = Array.from(formatifMap.values()).sort((a, b) =>
+      a.earliestDate.localeCompare(b.earliestDate)
+    );
+
+    const usedFormatif = new Set<number>();
+    const paired: Array<{
+      p?: (typeof praktekGroups)[0];
+      f?: (typeof formatifGroups)[0];
+      sortDate: string;
+    }> = [];
+    const unmatchedPraktek: (typeof praktekGroups)[0][] = [];
+
+    praktekGroups.forEach((p) => {
+      const pKey = normTopic(p.topic);
+      const fIdx = formatifGroups.findIndex(
+        (f, idx) => !usedFormatif.has(idx) && normTopic(f.topic) === pKey
+      );
+      if (fIdx !== -1) {
+        usedFormatif.add(fIdx);
+        const f = formatifGroups[fIdx];
+        paired.push({
+          p,
+          f,
+          sortDate: p.earliestDate <= f.earliestDate ? p.earliestDate : f.earliestDate,
+        });
+      } else {
+        unmatchedPraktek.push(p);
+      }
     });
 
-    const usedF = new Set<string>();
-    pTopics.forEach((pRecs, key) => {
+    const unmatchedFormatif = formatifGroups.filter((_, idx) => !usedFormatif.has(idx));
+    const maxRem = Math.max(unmatchedPraktek.length, unmatchedFormatif.length);
+    for (let i = 0; i < maxRem; i++) {
+      const p = unmatchedPraktek[i];
+      const f = unmatchedFormatif[i];
+      const sortDate =
+        p && f
+          ? p.earliestDate <= f.earliestDate
+            ? p.earliestDate
+            : f.earliestDate
+          : p?.earliestDate || f?.earliestDate || '9999-99-99';
+      paired.push({ p, f, sortDate });
+    }
+
+    paired.sort((a, b) => a.sortDate.localeCompare(b.sortDate));
+
+    let nextTp = 1;
+    paired.forEach((item) => {
       while (tpBuckets.has(nextTp)) nextTp++;
       const bucket = ensureBucket(nextTp);
-      bucket.praktek.push(...pRecs);
-      if (fTopics.has(key)) {
-        bucket.formatif.push(...(fTopics.get(key) || []));
-        usedF.add(key);
-      }
-      nextTp++;
-    });
-
-    fTopics.forEach((fRecs, key) => {
-      if (usedF.has(key)) return;
-      while (tpBuckets.has(nextTp)) nextTp++;
-      ensureBucket(nextTp).formatif.push(...fRecs);
+      if (item.p) bucket.praktek.push(...item.p.records);
+      if (item.f) bucket.formatif.push(...item.f.records);
       nextTp++;
     });
   }
@@ -529,6 +590,9 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
   const [assessmentMode, setAssessmentMode] = useState<AssessmentMode>('sas');
   const [activeTab, setActiveTab] = useState<AssessmentTab>('all');
   const [selectedClassId, setSelectedClassId] = useState<string>('all');
+  const [selectedAcademicYear, setSelectedAcademicYear] = useState<string>(
+    settings.academicYear || '2026/2027'
+  );
   const [selectedSemester, setSelectedSemester] = useState<string>(settings.semester || 'Ganjil');
   const [kktpScore, setKktpScore] = useState<number>(75);
   const [reportDate, setReportDate] = useState<string>(new Date().toISOString().split('T')[0]);
@@ -632,7 +696,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
         skillAssessments,
         attendance,
         semester: selectedSemester,
-        academicYear: settings.academicYear || '',
+        academicYear: selectedAcademicYear || settings.academicYear || '',
         kktpScore,
       })
     );
@@ -643,6 +707,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
     skillAssessments,
     attendance,
     selectedSemester,
+    selectedAcademicYear,
     settings.academicYear,
     kktpScore,
   ]);
@@ -660,7 +725,8 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
         'No',
         'Nama Murid',
         'L/P',
-        ...rep.tpDefs.map((tp) => tp.label),
+        ...rep.tpDefs.flatMap((tp) => [`${tp.label} (P)`, `${tp.label} (F)`]),
+        'Rata-rata TP',
         'STS',
         'SAS',
         'Hadir',
@@ -674,7 +740,8 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
           idx + 1,
           r.student.name,
           r.student.gender,
-          ...r.tpScores.map((s) => s.tpAvg ?? '-'),
+          ...r.tpScores.flatMap((s) => [s.praktek ?? '-', s.formatif ?? '-']),
+          r.rataTP ?? '-',
           r.stsScore ?? '-',
           r.sasScore ?? '-',
           r.attendanceScore ?? '-',
@@ -692,12 +759,9 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
   };
 
   const schoolDisplay = formatSchoolName(settings.schoolName, '-') || 'SMA Negeri 1 Tejakula';
-  const subjectRecapDisplay =
-    !settings.subject || settings.subject.trim().toUpperCase() === 'PJOK'
-      ? 'PJOK'
-      : formatSubjectTitle(settings.subject, 'PJOK');
   const subjectFullDisplay =
     formatSubjectTitle(settings.subject) || 'Pendidikan Jasmani, Olahraga dan Kesehatan';
+  const subjectRecapDisplay = subjectFullDisplay;
   const teacherDisplay = formatPersonName(settings.teacherName, '-');
 
   const tabs: {
@@ -852,7 +916,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
 
         {/* Filter & Navigation Tabs */}
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
             <div>
               <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                 Filter Kelas (Daftar Nilai):
@@ -869,6 +933,19 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                Tahun Ajaran:
+              </label>
+              <input
+                type="text"
+                value={selectedAcademicYear}
+                onChange={(e) => setSelectedAcademicYear(e.target.value)}
+                placeholder="2026/2027"
+                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-semibold"
+              />
             </div>
 
             <div>
@@ -1182,7 +1259,7 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
             {classGradeReports.length > 0 ? (
               classGradeReports.map((rep, classIdx) => {
                 const isFirstBlock = activeTab === 'daftar_nilai' && classIdx === 0;
-                const totalCols = 3 + rep.tpDefs.length + 5;
+                const totalCols = 3 + rep.tpDefs.length * 2 + 6;
                 return (
                   <section
                     key={rep.classItem.id}
@@ -1196,39 +1273,33 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
                       <SchoolKopHeader forceLight title="DAFTAR NILAI" />
                     </div>
 
-                    {/* Exact Identity Block matching GradesRecapView */}
-                    <div className="report-identity pb-2.5 mb-3 border-b border-slate-300">
-                      <table className="report-identity text-[12pt] text-slate-900">
+                    {/* Clean 2-column non-bold Identity Block (no Guru row, full subject from Settings) */}
+                    <div className="report-identity pb-2.5 mb-3">
+                      <table className="report-identity w-full text-[11pt] print:text-[10pt] text-slate-900 font-normal">
                         <tbody>
                           <tr>
-                            <td className="py-0.5 pr-3 font-medium text-slate-700 whitespace-nowrap">Nama Sekolah</td>
-                            <td className="py-0.5 pr-2 font-semibold">:</td>
-                            <td className="py-0.5 font-bold text-slate-900">{schoolDisplay}</td>
+                            <td className="py-0.5 pr-2 whitespace-nowrap font-normal w-[115px]">Nama Sekolah</td>
+                            <td className="py-0.5 pr-1.5 font-normal w-3">:</td>
+                            <td className="py-0.5 pr-6 font-normal">{schoolDisplay}</td>
+                            <td className="py-0.5 pr-2 whitespace-nowrap font-normal w-[105px]" />
+                            <td className="py-0.5 pr-1.5 font-normal w-3" />
+                            <td className="py-0.5 font-normal" />
                           </tr>
                           <tr>
-                            <td className="py-0.5 pr-3 font-medium text-slate-700 whitespace-nowrap">Mata Pelajaran</td>
-                            <td className="py-0.5 pr-2 font-semibold">:</td>
-                            <td className="py-0.5 font-bold text-slate-900">{subjectRecapDisplay}</td>
+                            <td className="py-0.5 pr-2 whitespace-nowrap font-normal">Mata Pelajaran</td>
+                            <td className="py-0.5 pr-1.5 font-normal">:</td>
+                            <td className="py-0.5 pr-6 font-normal">{subjectFullDisplay}</td>
+                            <td className="py-0.5 pr-2 whitespace-nowrap font-normal">Semester</td>
+                            <td className="py-0.5 pr-1.5 font-normal">:</td>
+                            <td className="py-0.5 font-normal">{selectedSemester}</td>
                           </tr>
                           <tr>
-                            <td className="py-0.5 pr-3 font-medium text-slate-700 whitespace-nowrap">Kelas</td>
-                            <td className="py-0.5 pr-2 font-semibold">:</td>
-                            <td className="py-0.5 font-bold text-slate-900">{rep.classItem.name}</td>
-                          </tr>
-                          <tr>
-                            <td className="py-0.5 pr-3 font-medium text-slate-700 whitespace-nowrap">Semester</td>
-                            <td className="py-0.5 pr-2 font-semibold">:</td>
-                            <td className="py-0.5 font-bold text-slate-900">{selectedSemester}</td>
-                          </tr>
-                          <tr>
-                            <td className="py-0.5 pr-3 font-medium text-slate-700 whitespace-nowrap">Tahun Ajaran</td>
-                            <td className="py-0.5 pr-2 font-semibold">:</td>
-                            <td className="py-0.5 font-bold text-slate-900">{settings.academicYear || '2026/2027'}</td>
-                          </tr>
-                          <tr>
-                            <td className="py-0.5 pr-3 font-medium text-slate-700 whitespace-nowrap">Guru</td>
-                            <td className="py-0.5 pr-2 font-semibold">:</td>
-                            <td className="py-0.5 font-bold text-slate-900">{teacherDisplay}</td>
+                            <td className="py-0.5 pr-2 whitespace-nowrap font-normal">Kelas</td>
+                            <td className="py-0.5 pr-1.5 font-normal">:</td>
+                            <td className="py-0.5 pr-6 font-normal">{rep.classItem.name}</td>
+                            <td className="py-0.5 pr-2 whitespace-nowrap font-normal">Tahun Ajaran</td>
+                            <td className="py-0.5 pr-1.5 font-normal">:</td>
+                            <td className="py-0.5 font-normal">{selectedAcademicYear || settings.academicYear || '2026/2027'}</td>
                           </tr>
                         </tbody>
                       </table>
@@ -1236,99 +1307,126 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
 
                     {rep.rows.length > 0 ? (
                       <div className="overflow-x-auto print:overflow-visible">
-                        <table className="print-bordered-table w-full border-collapse border border-slate-800 text-[11pt] print:text-[9pt] print:leading-tight">
+                        <table className="print-bordered-table w-full border-collapse border border-slate-800 text-[10.5pt] print:text-[8.8pt] print:leading-tight">
                           <thead>
                             <tr className="bg-slate-100 text-slate-900 font-bold text-center">
-                              <th className="border border-slate-800 px-1.5 py-1.5 w-8 print:w-6">
+                              <th rowSpan={2} className="border border-slate-800 px-1.5 py-1 w-8 print:w-6 font-bold">
                                 No
                               </th>
-                              <th className="border border-slate-800 px-2 py-1.5 text-left">
+                              <th rowSpan={2} className="border border-slate-800 px-2 py-1 text-left font-bold">
                                 Nama Murid
                               </th>
-                              <th className="border border-slate-800 px-1 py-1.5 w-9 print:w-7">
+                              <th rowSpan={2} className="border border-slate-800 px-1 py-1 w-9 print:w-7 font-bold">
                                 L/P
                               </th>
                               {rep.tpDefs.map((tp) => (
                                 <th
                                   key={tp.tpNumber}
-                                  className="border border-slate-800 px-1.5 py-1.5 w-11 print:w-9 bg-indigo-50/70"
+                                  colSpan={2}
+                                  className="border border-slate-800 px-1 py-1 font-bold"
                                 >
                                   {tp.label}
                                 </th>
                               ))}
-                              <th className="border border-slate-800 px-1 py-1.5 w-11 print:w-9 bg-cyan-50/70">
+                              <th rowSpan={2} className="border border-slate-800 px-1 py-1 w-12 print:w-10 font-bold">
+                                Rata² TP
+                              </th>
+                              <th rowSpan={2} className="border border-slate-800 px-1 py-1 w-11 print:w-9 font-bold">
                                 STS
                               </th>
-                              <th className="border border-slate-800 px-1 py-1.5 w-11 print:w-9 bg-sky-50/70">
+                              <th rowSpan={2} className="border border-slate-800 px-1 py-1 w-11 print:w-9 font-bold">
                                 SAS
                               </th>
-                              <th className="border border-slate-800 px-1 py-1.5 w-12 print:w-10 bg-emerald-50/70">
+                              <th rowSpan={2} className="border border-slate-800 px-1 py-1 w-12 print:w-10 font-bold">
                                 Hadir
                               </th>
-                              <th className="border border-slate-800 px-1 py-1.5 w-11 print:w-9 bg-blue-100 text-blue-950 font-bold">
+                              <th rowSpan={2} className="border border-slate-800 px-1 py-1 w-11 print:w-9 font-bold">
                                 NA
                               </th>
-                              <th className="border border-slate-800 px-1 py-1.5 w-11 print:w-9">
+                              <th rowSpan={2} className="border border-slate-800 px-1 py-1 w-11 print:w-9 font-bold">
                                 Pred
                               </th>
                             </tr>
+                            <tr className="bg-slate-100 text-slate-900 font-bold text-center">
+                              {rep.tpDefs.map((tp) => (
+                                <React.Fragment key={`${tp.tpNumber}-sub`}>
+                                  <th
+                                    title="Keterampilan (Praktek)"
+                                    className="border border-slate-800 px-1 py-0.5 w-9 print:w-8 font-bold"
+                                  >
+                                    P
+                                  </th>
+                                  <th
+                                    title="Pengetahuan / Tugas / Lainnya (Formatif)"
+                                    className="border border-slate-800 px-1 py-0.5 w-9 print:w-8 font-bold"
+                                  >
+                                    F
+                                  </th>
+                                </React.Fragment>
+                              ))}
+                            </tr>
                           </thead>
-                          <tbody>
+                          <tbody className="font-normal text-slate-900">
                             {rep.rows.map((r, idx) => (
                               <tr key={r.student.id} className="hover:bg-slate-50/60 print:hover:bg-transparent">
-                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-semibold">
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-normal">
                                   {idx + 1}
                                 </td>
-                                <td className="border border-slate-800 px-2 py-1 print:py-0.5 font-medium text-slate-900 whitespace-nowrap">
+                                <td className="border border-slate-800 px-2 py-1 print:py-0.5 font-normal text-slate-900 whitespace-nowrap">
                                   {r.student.name}
                                 </td>
-                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center">
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-normal">
                                   {r.student.gender}
                                 </td>
                                 {r.tpScores.map((s, tpIdx) => (
-                                  <td
-                                    key={tpIdx}
-                                    className="border border-slate-800 px-1 py-1 print:py-0.5 text-center"
-                                  >
-                                    {s.tpAvg ?? '-'}
-                                  </td>
+                                  <React.Fragment key={tpIdx}>
+                                    <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-normal">
+                                      {s.praktek ?? '-'}
+                                    </td>
+                                    <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-normal">
+                                      {s.formatif ?? '-'}
+                                    </td>
+                                  </React.Fragment>
                                 ))}
-                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center">
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-normal">
+                                  {r.rataTP ?? '-'}
+                                </td>
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-normal">
                                   {r.stsScore ?? '-'}
                                 </td>
-                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center">
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-normal">
                                   {r.sasScore ?? '-'}
                                 </td>
-                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center">
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-normal">
                                   {r.attendanceScore ?? '-'}
                                 </td>
-                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-bold bg-blue-50/50 text-blue-950">
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-normal">
                                   {r.hasData ? r.nilaiAkhir : '-'}
                                 </td>
-                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-bold">
+                                <td className="border border-slate-800 px-1 py-1 print:py-0.5 text-center font-normal">
                                   {r.predicate}
                                 </td>
                               </tr>
                             ))}
                           </tbody>
                           <tfoot>
-                            <tr className="bg-slate-100 font-bold text-[10pt] print:text-[8.5pt]">
+                            <tr className="bg-slate-100 font-normal text-[10pt] print:text-[8.5pt]">
                               <td
                                 colSpan={totalCols - 2}
-                                className="border border-slate-800 px-2 py-1 text-right"
+                                className="border border-slate-800 px-2 py-1 text-right font-normal"
                               >
                                 Rata-rata Kelas ({rep.classItem.name}) · Ketuntasan KKTP ({kktpScore}):{' '}
                                 {rep.passedPercent}% ({rep.passedCount}/{rep.rows.length} murid)
                               </td>
-                              <td className="border border-slate-800 px-1 py-1 text-center font-bold text-blue-950 bg-blue-100">
+                              <td className="border border-slate-800 px-1 py-1 text-center font-normal">
                                 {rep.classAvg || '-'}
                               </td>
-                              <td className="border border-slate-800 px-1 py-1 text-center">-</td>
+                              <td className="border border-slate-800 px-1 py-1 text-center font-normal">-</td>
                             </tr>
                           </tfoot>
                         </table>
                         <div className="mt-1.5 text-[10pt] print:text-[8.5pt] text-slate-700 report-justify">
-                          Keterangan: <strong>TP</strong> = Nilai rata-rata Tujuan Pembelajaran (Praktek &amp; Formatif),{' '}
+                          Keterangan: <strong>P</strong> = Keterampilan (Praktek), <strong>F</strong> = Pengetahuan/Tugas/Lainnya (Formatif),{' '}
                           <strong>NA</strong> = Nilai Akhir (60% Rata-rata TP + 10% STS + 20% SAS + 10% Kehadiran).
                         </div>
                       </div>

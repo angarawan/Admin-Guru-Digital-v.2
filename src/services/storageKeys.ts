@@ -34,4 +34,5 @@ export const STORAGE_KEYS = {
   ASSESSMENT_STS_RTL: 'agd_assessment_sts_rtl_v1',
   ASSESSMENT_STS_DOCS: 'agd_assessment_sts_docs_v1',
   ASSESSMENT_STS_TOC: 'agd_assessment_sts_toc_v1',
+  IMPLEMENTATION_EXTRAS: 'agd_implementation_extras_v1',
 } as const;

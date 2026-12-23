@@ -281,18 +281,18 @@ export const DocumentationSection: React.FC<DocumentationSectionProps> = ({
           forceLight
           title={title.toUpperCase()}
           subtitle={
-            <div className="text-[11px] print:text-[9.5px] text-slate-700 grid grid-cols-2 gap-x-6 gap-y-0.5 text-left mt-1.5 border border-slate-300/80 rounded px-3 py-1.5 bg-slate-50/70">
-              <div><span className="text-slate-500">Nama Sekolah:</span> <strong>{schoolDisplay}</strong></div>
-              <div><span className="text-slate-500">Mata Pelajaran:</span> <strong>{subjectDisplay}</strong></div>
-              <div><span className="text-slate-500">Semester:</span> <strong>{semester}</strong></div>
-              <div><span className="text-slate-500">Tahun Ajaran:</span> <strong>{settings.academicYear || '-'}</strong></div>
+            <div className="report-identity text-[11px] print:text-[9.5px] text-slate-900 font-normal grid grid-cols-2 gap-x-6 gap-y-0.5 text-left mt-1.5 border border-slate-300/80 rounded px-3 py-1.5 bg-slate-50/70">
+              <div>Nama Sekolah: {schoolDisplay}</div>
+              <div>Mata Pelajaran: {subjectDisplay}</div>
+              <div>Semester: {semester}</div>
+              <div>Tahun Ajaran: {settings.academicYear || '-'}</div>
             </div>
           }
           rightMeta={
-            <>
-              <div><strong>Guru:</strong> {teacherDisplay}</div>
-              <div><strong>NIP:</strong> {settings.teacherNip || '-'}</div>
-            </>
+            <div className="report-identity font-normal">
+              <div>Guru: {teacherDisplay}</div>
+              <div>NIP: {settings.teacherNip || '-'}</div>
+            </div>
           }
         />
       </div>

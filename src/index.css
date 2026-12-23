@@ -128,9 +128,19 @@
     max-width: none !important;
   }
 
+  /* Strip accidental focus outlines, rings, and stray colored borders when saving to PDF */
+  *:focus,
+  *:focus-visible,
+  .printable-area *:focus,
+  .printable-area *:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
   .printable-area {
     box-shadow: none !important;
     border: none !important;
+    outline: none !important;
     padding: 0 !important;
     margin: 0 !important;
     width: auto !important;
@@ -316,6 +326,16 @@
   text-align: left !important;
 }
 
+/* Global report rule: identity metadata blocks & all body/footer table cells must NOT be bold; only thead column headers stay bold */
+.report-document-tnr .report-identity,
+.report-document-tnr .report-identity *,
+.report-document-tnr table:not(.report-cover-table) tbody td,
+.report-document-tnr table:not(.report-cover-table) tbody td *:not(h1):not(h2):not(h3):not(h4),
+.report-document-tnr table:not(.report-cover-table) tfoot td,
+.report-document-tnr table:not(.report-cover-table) tfoot td * {
+  font-weight: 400 !important;
+}
+
 .report-document-tnr .official-signature-block p:not(.text-center):not(.text-right) {
   text-align: left;
 }
@@ -383,17 +403,19 @@
 
   .report-cover-page {
     page: cover_standard_page !important;
-    counter-reset: page 0 !important;
   }
 
   .report-toc-section {
     page: toc_page !important;
-    counter-reset: page 0 !important;
+  }
+
+  /* Start page numbering strictly at 1 on the page immediately following Daftar Isi */
+  .report-toc-section + * {
+    counter-reset: page 1 !important;
   }
 
   .report-cover-uploaded {
     page: cover_page !important;
-    counter-reset: page 0 !important;
     width: 210mm !important;
     height: 296mm !important;
     margin: 0 !important;

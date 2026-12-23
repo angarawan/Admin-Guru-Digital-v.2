@@ -878,7 +878,7 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
                 </h2>
               </div>
 
-              <table className="mb-2 text-[12pt] font-bold text-slate-900 border-none">
+              <table className="report-identity mb-2 text-[12pt] font-normal text-slate-900 border-none">
                 <tbody>
                   <tr>
                     <td className="pr-4 border-none">Kelas</td>

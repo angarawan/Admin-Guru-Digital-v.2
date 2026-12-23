@@ -499,32 +499,32 @@ export const WordStyleEditor: React.FC<WordStyleEditorProps> = ({
             forceLight
             title={title.toUpperCase()}
             subtitle={
-              <table className="report-identity text-[12pt] text-slate-900 mx-auto mt-1 text-left">
+              <table className="report-identity text-[12pt] text-slate-900 font-normal mx-auto mt-1 text-left">
                 <tbody>
                   <tr>
-                    <td className="pr-2 whitespace-nowrap">Nama Sekolah</td>
-                    <td className="pr-2">:</td>
-                    <td className="font-bold">{schoolDisplay}</td>
+                    <td className="pr-2 whitespace-nowrap font-normal">Nama Sekolah</td>
+                    <td className="pr-2 font-normal">:</td>
+                    <td className="font-normal">{schoolDisplay}</td>
                   </tr>
                   <tr>
-                    <td className="pr-2 whitespace-nowrap">Mata Pelajaran</td>
-                    <td className="pr-2">:</td>
-                    <td className="font-bold">{subjectDisplay}</td>
+                    <td className="pr-2 whitespace-nowrap font-normal">Mata Pelajaran</td>
+                    <td className="pr-2 font-normal">:</td>
+                    <td className="font-normal">{subjectDisplay}</td>
                   </tr>
                   <tr>
-                    <td className="pr-2 whitespace-nowrap">Semester</td>
-                    <td className="pr-2">:</td>
-                    <td className="font-bold">{semester}</td>
+                    <td className="pr-2 whitespace-nowrap font-normal">Semester</td>
+                    <td className="pr-2 font-normal">:</td>
+                    <td className="font-normal">{semester}</td>
                   </tr>
                   <tr>
-                    <td className="pr-2 whitespace-nowrap">Tahun Ajaran</td>
-                    <td className="pr-2">:</td>
-                    <td className="font-bold">{settings.academicYear || '-'}</td>
+                    <td className="pr-2 whitespace-nowrap font-normal">Tahun Ajaran</td>
+                    <td className="pr-2 font-normal">:</td>
+                    <td className="font-normal">{settings.academicYear || '-'}</td>
                   </tr>
                   <tr>
-                    <td className="pr-2 whitespace-nowrap">Guru</td>
-                    <td className="pr-2">:</td>
-                    <td className="font-bold">{teacherDisplay}</td>
+                    <td className="pr-2 whitespace-nowrap font-normal">Guru</td>
+                    <td className="pr-2 font-normal">:</td>
+                    <td className="font-normal">{teacherDisplay}</td>
                   </tr>
                 </tbody>
               </table>

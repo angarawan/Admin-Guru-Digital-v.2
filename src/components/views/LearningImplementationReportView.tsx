@@ -7,12 +7,15 @@ import {
   Calendar,
   Users,
   BookOpenCheck,
-  UserCheck,
   MessageSquareHeart,
   School,
   Download,
   Info,
   List,
+  ClipboardCheck,
+  MessageSquareText,
+  BookOpenText,
+  Camera,
 } from 'lucide-react';
 import {
   TeachingJournal,
@@ -37,7 +40,16 @@ import {
   formatSchoolName,
   formatSubjectTitle,
 } from '../../utils/formatPersonName';
-import { formatDateDmy, formatIndoDate, normalizeIsoDate } from '../../utils/dateFormat';
+import { formatDateDmy, normalizeIsoDate } from '../../utils/dateFormat';
+import {
+  CatatanTindakLanjutSection,
+  DEFAULT_IMPLEMENTATION_EXTRAS,
+  DokumentasiPembelajaranSection,
+  ImplementationExtrasState,
+  RefleksiGuruSection,
+  RefleksiMuridTableSection,
+  UmpanBalikLkmSection,
+} from '../implementation-report/ImplementationExtraSections';
 
 interface LearningImplementationReportProps {
   journals: TeachingJournal[];
@@ -55,8 +67,11 @@ type ReportTab =
   | 'daftar_isi'
   | 'jurnal'
   | 'absensi'
-  | 'pendampingan'
-  | 'refleksi';
+  | 'tindak_lanjut'
+  | 'umpan_balik'
+  | 'refleksi_murid'
+  | 'refleksi_guru'
+  | 'dokumentasi';
 
 const IMPLEMENTATION_TOC_DEFAULTS: DaftarIsiItem[] = [
   { id: 'impl-1', label: 'Modul Ajar', page: '1' },
@@ -81,8 +96,39 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
 }) => {
   const [activeTab, setActiveTab] = useState<ReportTab>('all');
   const [selectedClassId, setSelectedClassId] = useState<string>('all');
+  const [selectedAcademicYear, setSelectedAcademicYear] = useState<string>(
+    settings.academicYear || '2026/2027'
+  );
   const [selectedSemester, setSelectedSemester] = useState<string>(settings.semester || 'Ganjil');
+  const [selectedMonth, setSelectedMonth] = useState<string>('all');
   const [reportDate, setReportDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
+  const [extras, setExtras] = useState<ImplementationExtrasState>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.IMPLEMENTATION_EXTRAS);
+      if (raw) {
+        return { ...DEFAULT_IMPLEMENTATION_EXTRAS, ...JSON.parse(raw) };
+      }
+    } catch {
+      // ignore corrupted local storage
+    }
+    return DEFAULT_IMPLEMENTATION_EXTRAS;
+  });
+
+  const updateExtras = (patch: Partial<ImplementationExtrasState>) => {
+    setExtras((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem(STORAGE_KEYS.IMPLEMENTATION_EXTRAS, JSON.stringify(next));
+        setStorageWarning(null);
+      } catch {
+        setStorageWarning(
+          'Kapasitas penyimpanan browser hampir penuh. Sebaiknya kurangi jumlah/ukuran foto atau cetak PDF sekarang.'
+        );
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (selectedClassId !== 'all' && !classes.some((c) => c.id === selectedClassId)) {
@@ -103,7 +149,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
     return false;
   };
 
-  // Filter journals
+  // Filter journals (100% identical to JournalRecapView)
   const filteredJournals = useMemo(() => {
     const curCls = classes.find((c) => c.id === selectedClassId);
     return journals
@@ -111,12 +157,21 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
         const matchClass =
           selectedClassId === 'all' ||
           matchClassKey(j.classId, selectedClassId, curCls) ||
+          matchClassKey(j.className, selectedClassId, curCls) ||
           (j.classIds && j.classIds.some((id) => matchClassKey(id, selectedClassId, curCls)));
-        const matchSemester = !j.semester || j.semester === selectedSemester;
-        return matchClass && matchSemester;
+        const matchYear =
+          !selectedAcademicYear || !j.academicYear || j.academicYear === selectedAcademicYear;
+        const matchSemester = !selectedSemester || !j.semester || j.semester === selectedSemester;
+        let matchMonth = true;
+        if (selectedMonth !== 'all') {
+          const iso = normalizeIsoDate(j.date);
+          const monthIdx = new Date(iso).getMonth() + 1;
+          matchMonth = String(monthIdx) === selectedMonth;
+        }
+        return matchClass && matchYear && matchSemester && matchMonth;
       })
       .sort((a, b) => new Date(normalizeIsoDate(a.date)).getTime() - new Date(normalizeIsoDate(b.date)).getTime());
-  }, [journals, selectedClassId, selectedSemester, classes]);
+  }, [journals, selectedClassId, selectedAcademicYear, selectedSemester, selectedMonth, classes]);
 
   // Per-class attendance recap (each class renders its own Kop Sekolah, metadata, table, and TTD)
   const perClassAttendanceReports = useMemo(() => {
@@ -137,8 +192,10 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
 
       const clsAttendance = attendance.filter((a) => {
         const matchCls = matchClassKey(a.classId, cls.id, cls);
-        const matchSem = !a.semester || a.semester === selectedSemester;
-        return matchCls && matchSem;
+        const matchYear =
+          !selectedAcademicYear || !a.academicYear || a.academicYear === selectedAcademicYear;
+        const matchSem = !selectedSemester || !a.semester || a.semester === selectedSemester;
+        return matchCls && matchYear && matchSem;
       });
 
       const dateSet = new Set<string>();
@@ -163,7 +220,10 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
         const a = recs.filter((r) => r.status === 'A').length;
         const t = recs.filter((r) => r.status === 'T').length;
         const total = h + s + i + a + t;
-        return { student: st, byDate, h, s, i, a, t, total };
+        // Same weighted formula as AttendanceRecapView: [(H+T)*1.0 + S*0.9 + I*0.8 + A*0.0] / total * 100
+        const weightedPoints = (h + t) * 1.0 + s * 0.9 + i * 0.8 + a * 0.0;
+        const percentage = total > 0 ? Math.round((weightedPoints / total) * 1000) / 10 : 0;
+        return { student: st, byDate, h, s, i, a, t, total, percentage };
       });
 
       let sumH = 0;
@@ -185,8 +245,9 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
       uniqueDates.forEach((d) => {
         const dayRecs = clsAttendance.filter((r) => normalizeIsoDate(r.date) === d);
         const dH = dayRecs.filter((r) => r.status === 'H').length;
+        const dT = dayRecs.filter((r) => r.status === 'T').length;
         perDateTotals[d] = {
-          present: dH,
+          present: dH + dT,
         };
       });
 
@@ -197,7 +258,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
         totals: { sumH, sumS, sumI, sumA, sumT, sumTotal, perDateTotals },
       };
     });
-  }, [classes, students, attendance, selectedClassId, selectedSemester]);
+  }, [classes, students, attendance, selectedClassId, selectedAcademicYear, selectedSemester]);
 
   const totalAttendanceStudents = useMemo(
     () => perClassAttendanceReports.reduce((acc, item) => acc + item.rows.length, 0),
@@ -244,10 +305,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
     settings.subject,
     'Pendidikan Jasmani, Olahraga dan Kesehatan'
   );
-  const subjectMetaDisplay =
-    !settings.subject || settings.subject.trim().toUpperCase() === 'PJOK'
-      ? 'PJOK'
-      : formatSubjectTitle(settings.subject, 'PJOK');
+  const subjectMetaDisplay = subjectTitleDisplay;
   const teacherDisplay = formatPersonName(
     settings.teacherName,
     'I Ketut Agus Nova Anggarawan, S.Pd.'
@@ -261,12 +319,12 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
   const principalNipDisplay = formatNipLine(settings.principalNip, 'NIP', '-');
 
   const getDateTextClass = (status: string) => {
-    if (status === 'H') return 'text-emerald-700 font-bold';
-    if (status === 'S') return 'text-blue-700 font-bold';
-    if (status === 'I') return 'text-amber-700 font-bold';
-    if (status === 'A') return 'text-rose-700 font-bold';
-    if (status === 'T') return 'text-purple-700 font-bold';
-    return 'text-slate-600 font-semibold';
+    if (status === 'H') return 'text-emerald-700 font-normal';
+    if (status === 'S') return 'text-blue-700 font-normal';
+    if (status === 'I') return 'text-amber-700 font-normal';
+    if (status === 'A') return 'text-rose-700 font-normal';
+    if (status === 'T') return 'text-purple-700 font-normal';
+    return 'text-slate-600 font-normal';
   };
 
   const handlePrint = () => {
@@ -310,8 +368,9 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                 Laporan Pelaksanaan Pembelajaran
               </h1>
               <p className="text-xs text-blue-100 max-w-2xl mt-1 leading-relaxed">
-                Dokumen terpadu pembelajaran PJOK yang memuat Lembar Cover Resmi, Jurnal Mengajar,
-                Rekapitulasi Absensi Murid, Jurnal Pendampingan Siswa, dan Kartu Refleksi.
+                Dokumen terpadu pembelajaran yang memuat Lembar Cover Resmi, Daftar Isi, Jurnal
+                Mengajar, Rekapitulasi Absensi Murid, Catatan Tindak Lanjut, Umpan Balik LKM,
+                Refleksi Murid, Refleksi Guru (4F), dan Dokumentasi Kegiatan.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -329,7 +388,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
 
         {/* Filters and Navigation Tabs */}
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
             <div>
               <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                 Pilih Kelas:
@@ -350,6 +409,19 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
 
             <div>
               <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                Tahun Ajaran:
+              </label>
+              <input
+                type="text"
+                value={selectedAcademicYear}
+                onChange={(e) => setSelectedAcademicYear(e.target.value)}
+                placeholder="2026/2027"
+                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-semibold focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                 Semester:
               </label>
               <select
@@ -359,6 +431,31 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
               >
                 <option value="Ganjil">Semester Ganjil</option>
                 <option value="Genap">Semester Genap</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                Bulan (Jurnal):
+              </label>
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="w-full text-xs px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="all">Semua Bulan</option>
+                <option value="1">Januari</option>
+                <option value="2">Februari</option>
+                <option value="3">Maret</option>
+                <option value="4">April</option>
+                <option value="5">Mei</option>
+                <option value="6">Juni</option>
+                <option value="7">Juli</option>
+                <option value="8">Agustus</option>
+                <option value="9">September</option>
+                <option value="10">Oktober</option>
+                <option value="11">November</option>
+                <option value="12">Desember</option>
               </select>
             </div>
 
@@ -383,8 +480,11 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
               { id: 'daftar_isi', label: '2. Daftar Isi', icon: List },
               { id: 'jurnal', label: `3. Jurnal Mengajar (${filteredJournals.length})`, icon: BookOpenCheck },
               { id: 'absensi', label: `4. Absensi Murid (${totalAttendanceStudents})`, icon: Users },
-              { id: 'pendampingan', label: `5. Jurnal Pendampingan (${filteredMentoring.length})`, icon: UserCheck },
-              { id: 'refleksi', label: `6. Kartu Refleksi (${filteredReflections.length})`, icon: MessageSquareHeart },
+              { id: 'tindak_lanjut', label: `5. Tindak Lanjut (${extras.tindakLanjutRows.length})`, icon: ClipboardCheck },
+              { id: 'umpan_balik', label: `6. Umpan Balik LKM (${extras.umpanBalikDocs.length})`, icon: MessageSquareText },
+              { id: 'refleksi_murid', label: `7. Refleksi Murid (${(extras.refleksiCustomRows?.length || extras.refleksiMuridRows.length)})`, icon: MessageSquareHeart },
+              { id: 'refleksi_guru', label: '8. Refleksi Guru (4F)', icon: BookOpenText },
+              { id: 'dokumentasi', label: `9. Dokumentasi (${extras.dokumentasiPembelajaran.length})`, icon: Camera },
             ].map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -406,6 +506,12 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
             })}
           </div>
         </div>
+        {storageWarning && (
+          <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
+            <Info className="w-4 h-4 shrink-0" />
+            <span>{storageWarning}</span>
+          </div>
+        )}
       </div>
 
       {/* Printable Report Document Container */}
@@ -440,15 +546,21 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
               cursor += Math.max(1, Math.ceil(Math.max(filteredJournals.length, 1) / 14));
               const p4 = cursor; // Daftar hadir
               cursor += Math.max(1, perClassAttendanceReports.length);
-              const p5 = cursor; // Tindak lanjut / mentoring
-              cursor += Math.max(1, Math.ceil(Math.max(filteredMentoring.length, 1) / 6));
-              const p6 = cursor; // Umpan balik LKM
-              cursor += 1;
-              const p7 = cursor; // Refleksi murid
-              cursor += Math.max(1, Math.ceil(Math.max(filteredReflections.length, 1) / 5));
-              const p8 = cursor; // Refleksi guru
-              cursor += 1;
-              const p9 = cursor; // Dokumentasi foto
+              const p5 = cursor; // Catatan Tindak Lanjut + Dokumentasi Murid Bermasalah
+              cursor += 1 + Math.max(1, extras.tindakLanjutDocs.length);
+              const p6 = cursor; // Umpan balik LKM (2 foto berdampingan per halaman)
+              cursor += Math.max(1, Math.ceil(Math.max(extras.umpanBalikDocs.length, 1) / 2));
+              const p7 = cursor; // Refleksi murid (tabel 8 kolom + kartu refleksi)
+              const refleksiCount = Math.max(
+                extras.refleksiCustomRows?.length || 0,
+                extras.refleksiMuridRows.length,
+                1
+              );
+              const refleksiRowsPages = Math.max(1, Math.ceil(refleksiCount / 6));
+              cursor += refleksiRowsPages;
+              const p8 = cursor; // Refleksi guru 4F
+              cursor += 2;
+              const p9 = cursor; // Dokumentasi foto kegiatan pembelajaran (2 foto bertumpuk per halaman)
               return {
                 'impl-1': String(p1),
                 'impl-2': String(p2),
@@ -479,27 +591,23 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
               <h2 className="text-[12pt] sm:text-base font-bold uppercase text-slate-900 text-center">
                 JURNAL PELAKSANAAN MENGAJAR GURU
               </h2>
-              <table className="report-identity text-xs text-slate-800">
+              <table className="report-identity w-full text-[11pt] print:text-[10pt] text-slate-900 font-normal">
                 <tbody>
                   <tr>
-                    <td className="py-0.5 pr-3 font-medium text-slate-600 whitespace-nowrap">Nama Sekolah</td>
-                    <td className="py-0.5 pr-2 font-semibold">:</td>
-                    <td className="py-0.5 font-bold text-slate-900">{schoolDisplay}</td>
+                    <td className="py-0.5 pr-2 whitespace-nowrap font-normal w-[115px]">Nama Sekolah</td>
+                    <td className="py-0.5 pr-1.5 font-normal w-3">:</td>
+                    <td className="py-0.5 pr-6 font-normal">{schoolDisplay}</td>
+                    <td className="py-0.5 pr-2 whitespace-nowrap font-normal w-[105px]">Semester</td>
+                    <td className="py-0.5 pr-1.5 font-normal w-3">:</td>
+                    <td className="py-0.5 font-normal">{selectedSemester}</td>
                   </tr>
                   <tr>
-                    <td className="py-0.5 pr-3 font-medium text-slate-600 whitespace-nowrap">Mata Pelajaran</td>
-                    <td className="py-0.5 pr-2 font-semibold">:</td>
-                    <td className="py-0.5 font-bold text-slate-900">{subjectMetaDisplay}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-0.5 pr-3 font-medium text-slate-600 whitespace-nowrap">Semester</td>
-                    <td className="py-0.5 pr-2 font-semibold">:</td>
-                    <td className="py-0.5 font-bold text-slate-900">{selectedSemester}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-0.5 pr-3 font-medium text-slate-600 whitespace-nowrap">Tahun Ajaran</td>
-                    <td className="py-0.5 pr-2 font-semibold">:</td>
-                    <td className="py-0.5 font-bold text-slate-900">{settings.academicYear || '2024/2025'}</td>
+                    <td className="py-0.5 pr-2 whitespace-nowrap font-normal">Mata Pelajaran</td>
+                    <td className="py-0.5 pr-1.5 font-normal">:</td>
+                    <td className="py-0.5 pr-6 font-normal">{subjectMetaDisplay}</td>
+                    <td className="py-0.5 pr-2 whitespace-nowrap font-normal">Tahun Ajaran</td>
+                    <td className="py-0.5 pr-1.5 font-normal">:</td>
+                    <td className="py-0.5 font-normal">{selectedAcademicYear || settings.academicYear || '2026/2027'}</td>
                   </tr>
                 </tbody>
               </table>
@@ -510,47 +618,44 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                 <table className="w-full text-[11px] print:text-[8.5px] print:leading-snug border-collapse border border-slate-800">
                   <thead>
                     <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800">
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-8 print:w-auto">No</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-24 print:w-auto">Tanggal & Hari</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-9 print:w-auto">Ke-</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-24 print:w-auto">Hari / Tanggal</th>
                       <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-16 print:w-auto">Kelas</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-14 print:w-auto">Jam Ke-</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left w-48 print:w-auto">Materi Pokok</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-16 print:w-auto">Jam Ke-</th>
+                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left w-44 print:w-auto">Materi Pembelajaran</th>
                       <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">
-                        Kegiatan Pembelajaran
+                        Metode &amp; Kegiatan
                       </th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-36 print:w-auto">Hasil & Capaian</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-36 print:w-auto">Refleksi & Tindak Lanjut</th>
+                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-40 print:w-auto">Hasil / Catatan Guru</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredJournals.map((j, idx) => (
                       <tr key={j.id} className="align-top hover:bg-slate-50/50">
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-bold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center">
                           {idx + 1}
                         </td>
                         <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1">
-                          <div className="font-bold">{formatIndoDate(j.date)}</div>
-                          <div className="text-[10px] print:text-[8px] text-slate-500">{j.day}</div>
+                          <div>{j.day}</div>
+                          <div className="text-[10px] print:text-[8px] text-slate-600">{formatDateDmy(j.date)}</div>
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-semibold">
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center">
                           {getClassName(j.className || j.classId)}
                         </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-mono">
-                          {j.periodStart} - {j.periodEnd}
+                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center">
+                          Jam {j.periodStart}-{j.periodEnd}
                         </td>
-                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 font-semibold whitespace-pre-line text-slate-900">
+                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 whitespace-pre-line text-slate-900">
                           {j.topic}
                         </td>
-                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 whitespace-pre-line text-slate-800 leading-relaxed">
-                          {j.activities || '-'}
+                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 whitespace-pre-line text-slate-800 leading-relaxed font-normal">
+                          {j.method && <div className="mb-0.5">{j.method}</div>}
+                          <div>{j.activities || '-'}</div>
                         </td>
                         <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-slate-700 whitespace-pre-line">
-                          {j.results || '-'}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-slate-700 whitespace-pre-line">
-                          {j.reflection && <div><strong>Refleksi:</strong> {j.reflection}</div>}
-                          {j.followUp && <div className="mt-1"><strong>Tindak Lanjut:</strong> {j.followUp}</div>}
-                          {!j.reflection && !j.followUp && '-'}
+                          <div>{j.results || '-'}</div>
+                          {j.reflection && <div className="mt-1">Refleksi: {j.reflection}</div>}
+                          {j.followUp && <div className="mt-1">TL: {j.followUp}</div>}
                         </td>
                       </tr>
                     ))}
@@ -585,32 +690,31 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                   <h2 className="text-[12pt] sm:text-base font-bold uppercase text-slate-900 text-center">
                     REKAPITULASI ABSENSI KEHADIRAN MURID
                   </h2>
-                  <table className="report-identity text-xs text-slate-800">
+                  <table className="report-identity w-full text-[11pt] print:text-[10pt] text-slate-900 font-normal">
                     <tbody>
                       <tr>
-                        <td className="py-0.5 pr-3 font-medium text-slate-600 whitespace-nowrap">Nama Sekolah</td>
-                        <td className="py-0.5 pr-2 font-semibold">:</td>
-                        <td className="py-0.5 font-bold text-slate-900">{schoolDisplay}</td>
+                        <td className="py-0.5 pr-2 whitespace-nowrap font-normal w-[115px]">Nama Sekolah</td>
+                        <td className="py-0.5 pr-1.5 font-normal w-3">:</td>
+                        <td className="py-0.5 pr-6 font-normal">{schoolDisplay}</td>
+                        <td className="py-0.5 pr-2 whitespace-nowrap font-normal w-[105px]" />
+                        <td className="py-0.5 pr-1.5 font-normal w-3" />
+                        <td className="py-0.5 font-normal" />
                       </tr>
                       <tr>
-                        <td className="py-0.5 pr-3 font-medium text-slate-600 whitespace-nowrap">Mata Pelajaran</td>
-                        <td className="py-0.5 pr-2 font-semibold">:</td>
-                        <td className="py-0.5 font-bold text-slate-900">{subjectMetaDisplay}</td>
+                        <td className="py-0.5 pr-2 whitespace-nowrap font-normal">Mata Pelajaran</td>
+                        <td className="py-0.5 pr-1.5 font-normal">:</td>
+                        <td className="py-0.5 pr-6 font-normal">{subjectMetaDisplay}</td>
+                        <td className="py-0.5 pr-2 whitespace-nowrap font-normal">Semester</td>
+                        <td className="py-0.5 pr-1.5 font-normal">:</td>
+                        <td className="py-0.5 font-normal">{selectedSemester}</td>
                       </tr>
                       <tr>
-                        <td className="py-0.5 pr-3 font-medium text-slate-600 whitespace-nowrap">Kelas</td>
-                        <td className="py-0.5 pr-2 font-semibold">:</td>
-                        <td className="py-0.5 font-bold text-slate-900">{clsReport.cls.name}</td>
-                      </tr>
-                      <tr>
-                        <td className="py-0.5 pr-3 font-medium text-slate-600 whitespace-nowrap">Semester</td>
-                        <td className="py-0.5 pr-2 font-semibold">:</td>
-                        <td className="py-0.5 font-bold text-slate-900">{selectedSemester}</td>
-                      </tr>
-                      <tr>
-                        <td className="py-0.5 pr-3 font-medium text-slate-600 whitespace-nowrap">Tahun Ajaran</td>
-                        <td className="py-0.5 pr-2 font-semibold">:</td>
-                        <td className="py-0.5 font-bold text-slate-900">{settings.academicYear || '2024/2025'}</td>
+                        <td className="py-0.5 pr-2 whitespace-nowrap font-normal">Kelas</td>
+                        <td className="py-0.5 pr-1.5 font-normal">:</td>
+                        <td className="py-0.5 pr-6 font-normal">{clsReport.cls.name}</td>
+                        <td className="py-0.5 pr-2 whitespace-nowrap font-normal">Tahun Ajaran</td>
+                        <td className="py-0.5 pr-1.5 font-normal">:</td>
+                        <td className="py-0.5 font-normal">{selectedAcademicYear || settings.academicYear || '2026/2027'}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -662,8 +766,8 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                               : `Kehadiran Per Tanggal (${clsReport.uniqueDates.length} Pertemuan)`}
                           </th>
                           <th
-                            colSpan={6}
-                            className="border border-slate-800 px-1 py-1 print:px-0.5 print:py-0.5 text-center bg-blue-50/70 whitespace-nowrap print:text-[6px]"
+                            colSpan={7}
+                            className="border border-slate-800 px-1 py-1 print:px-0.5 print:py-0.5 text-center bg-slate-100 whitespace-nowrap print:text-[6px]"
                           >
                             Jumlah Keseluruhan
                           </th>
@@ -701,27 +805,30 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                           <th className="border border-slate-800 py-1 px-0.5 print:px-[1px] print:py-0.5 text-center w-6 print:w-[14px] bg-purple-50 text-purple-800">
                             T
                           </th>
-                          <th className="border border-slate-800 py-1 px-1 print:px-[1px] print:py-0.5 text-center w-9 print:w-[20px] font-mono">
+                          <th className="border border-slate-800 py-1 px-1 print:px-[1px] print:py-0.5 text-center w-9 print:w-[20px]">
                             Total
+                          </th>
+                          <th className="border border-slate-800 py-1 px-1 print:px-[1px] print:py-0.5 text-center w-10 print:w-[24px]">
+                            %
                           </th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody className="font-normal">
                         {clsReport.rows.map((st, idx) => (
                           <tr key={st.student.id} className="hover:bg-slate-50/50">
-                            <td className="border border-slate-800 px-1.5 py-1 print:px-1 print:py-0.5 text-center font-bold">
+                            <td className="border border-slate-800 px-1.5 py-1 print:px-1 print:py-0.5 text-center font-normal">
                               {idx + 1}
                             </td>
-                            <td className="border border-slate-800 px-1.5 py-1 print:px-1 print:py-0.5 text-center font-mono text-[10px] print:text-[7.5px]">
+                            <td className="border border-slate-800 px-1.5 py-1 print:px-1 print:py-0.5 text-center font-mono font-normal text-[10px] print:text-[7.5px]">
                               {st.student.nis || '-'}
                             </td>
-                            <td className="border border-slate-800 px-1.5 py-1 print:px-1 print:py-0.5 text-center font-mono text-[10px] print:text-[7.5px]">
+                            <td className="border border-slate-800 px-1.5 py-1 print:px-1 print:py-0.5 text-center font-mono font-normal text-[10px] print:text-[7.5px]">
                               {st.student.nisn || '-'}
                             </td>
-                            <td className="border border-slate-800 px-2.5 py-1 print:px-1.5 print:py-0.5 font-semibold text-slate-900 whitespace-nowrap">
+                            <td className="border border-slate-800 px-2.5 py-1 print:px-1.5 print:py-0.5 font-normal text-slate-900 whitespace-nowrap">
                               {st.student.name}
                             </td>
-                            <td className="border border-slate-800 px-1.5 py-1 print:px-1 print:py-0.5 text-center font-semibold">
+                            <td className="border border-slate-800 px-1.5 py-1 print:px-1 print:py-0.5 text-center font-normal">
                               {st.student.gender}
                             </td>
                             {clsReport.uniqueDates.length > 0 ? (
@@ -730,7 +837,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                                 return (
                                   <td
                                     key={d}
-                                    className={`border border-slate-800 px-0.5 py-1 print:px-[2px] print:py-0.5 text-center font-mono text-xs print:text-[8px] whitespace-nowrap ${
+                                    className={`border border-slate-800 px-0.5 py-1 print:px-[2px] print:py-0.5 text-center font-mono font-normal text-xs print:text-[8px] whitespace-nowrap ${
                                       stVal ? getDateTextClass(stVal) : 'text-slate-300'
                                     }`}
                                   >
@@ -739,32 +846,35 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                                 );
                               })
                             ) : (
-                              <td className="border border-slate-800 px-1 py-1 text-center text-slate-400">
+                              <td className="border border-slate-800 px-1 py-1 text-center font-normal text-slate-400">
                                 -
                               </td>
                             )}
-                            <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-mono font-bold text-emerald-700 bg-emerald-50/30">
+                            <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-mono font-normal text-emerald-700 bg-emerald-50/30">
                               {st.h}
                             </td>
-                            <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-mono font-bold text-blue-700 bg-blue-50/30">
+                            <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-mono font-normal text-blue-700 bg-blue-50/30">
                               {st.s}
                             </td>
-                            <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-mono font-bold text-amber-700 bg-amber-50/30">
+                            <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-mono font-normal text-amber-700 bg-amber-50/30">
                               {st.i}
                             </td>
-                            <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-mono font-bold text-rose-700 bg-rose-50/30">
+                            <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-mono font-normal text-rose-700 bg-rose-50/30">
                               {st.a}
                             </td>
-                            <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-mono font-bold text-purple-700 bg-purple-50/30">
+                            <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-mono font-normal text-purple-700 bg-purple-50/30">
                               {st.t}
                             </td>
-                            <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-mono font-bold">
+                            <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-normal">
                               {st.total}
+                            </td>
+                            <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-normal">
+                              {st.total > 0 ? `${st.percentage}%` : '-'}
                             </td>
                           </tr>
                         ))}
                       </tbody>
-                      <tfoot className="bg-slate-100 font-bold text-[10.5px] print:text-[7.5px]">
+                      <tfoot className="bg-slate-100 font-normal text-[10.5px] print:text-[7.5px]">
                         <tr>
                           <td
                             colSpan={5}
@@ -802,8 +912,13 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
                           <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-mono text-purple-700">
                             {clsReport.totals.sumT}
                           </td>
-                          <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center font-mono text-slate-900">
+                          <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center text-slate-900">
                             {clsReport.totals.sumTotal}
+                          </td>
+                          <td className="border border-slate-800 px-1 py-1 print:px-[2px] print:py-0.5 text-center text-slate-900">
+                            {clsReport.totals.sumTotal > 0
+                              ? `${Math.round((((clsReport.totals.sumH + clsReport.totals.sumT) * 1.0 + clsReport.totals.sumS * 0.9 + clsReport.totals.sumI * 0.8) / clsReport.totals.sumTotal) * 1000) / 10}%`
+                              : '-'}
                           </td>
                         </tr>
                       </tfoot>
@@ -844,164 +959,46 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
           )
         )}
 
-        {/* ======================= BAGIAN 4: JURNAL PENDAMPINGAN ======================= */}
-        {(activeTab === 'all' || activeTab === 'pendampingan') && (
-          <section className="report-sub-section landscape-section mb-12 print:mb-0">
-            <div className="mb-4">
-              <img
-                src="/assets/kop_sekolah.png"
-                alt="Kop Sekolah SMA Negeri 1 Tejakula"
-                className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
-              />
-            </div>
-            <div className="border-b-2 border-slate-900 pb-3 mb-4 text-center">
-              <h2 className="text-[12pt] sm:text-base font-bold uppercase text-slate-900 text-center">
-                JURNAL PENDAMPINGAN DAN BIMBINGAN SISWA
-              </h2>
-              <p className="text-[12pt] text-slate-700 text-center">
-                Catatan pembinaan fisik, kesehatan, remedial teknik, dan pendampingan individual peserta didik • Kelas: {selectedClassName} • Semester: {selectedSemester}
-              </p>
-            </div>
-
-            {filteredMentoring.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-[11px] print:text-[8.5px] print:leading-snug border-collapse border border-slate-800">
-                  <thead>
-                    <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800">
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-8 print:w-auto">No</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-24 print:w-auto">Tanggal</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left w-36 print:w-auto">Nama Siswa</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-16 print:w-auto">Kelas</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-28 print:w-auto">Kategori Kasus</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Permasalahan / Kendala Siswa</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Bentuk Bimbingan & Solusi Guru</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-32 print:w-auto">Hasil & Tindak Lanjut</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredMentoring.map((m, idx) => (
-                      <tr key={m.id} className="align-top hover:bg-slate-50/50">
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-bold">
-                          {idx + 1}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 font-medium">
-                          {formatIndoDate(m.date)}
-                        </td>
-                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 font-bold text-slate-900">
-                          {m.studentName}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-semibold">
-                          {getClassName(m.classId)}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 font-bold text-slate-700">
-                          {m.problemType || 'Umum'}
-                        </td>
-                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-slate-800 whitespace-pre-line leading-relaxed">
-                          {m.problemDescription}
-                        </td>
-                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-slate-800 whitespace-pre-line leading-relaxed">
-                          {m.mentoringSteps}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-slate-700 whitespace-pre-line">
-                          {m.mutualAgreement || m.followUp || m.status || '-'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="p-8 text-center border border-dashed border-slate-300 rounded-lg text-slate-500 text-xs">
-                Belum ada data jurnal pendampingan pada filter ini.
-              </div>
-            )}
-            <OfficialSignatureBlock settings={settings} dateStr={reportDate} forceLight className="mt-8" />
-          </section>
+        {/* ======================= BAGIAN 5: CATATAN TINDAK LANJUT & DOKUMENTASI (PDF Hal. 1–2) ======================= */}
+        {(activeTab === 'all' || activeTab === 'tindak_lanjut') && (
+          <CatatanTindakLanjutSection
+            state={extras}
+            onChange={updateExtras}
+            mentoringJournals={filteredMentoring}
+            attendance={attendance}
+            classes={classes}
+            settings={settings}
+            reportDate={reportDate}
+          />
         )}
 
-        {/* ======================= BAGIAN 5: KARTU REFLEKSI ======================= */}
-        {(activeTab === 'all' || activeTab === 'refleksi') && (
-          <section className="report-sub-section landscape-section mb-12 print:mb-0">
-            <div className="mb-4">
-              <img
-                src="/assets/kop_sekolah.png"
-                alt="Kop Sekolah SMA Negeri 1 Tejakula"
-                className="w-full max-w-4xl print:max-w-full print:w-full mx-auto h-auto object-contain block"
-              />
-            </div>
-            <div className="border-b-2 border-slate-900 pb-3 mb-4 text-center">
-              <h2 className="text-[12pt] sm:text-base font-bold uppercase text-slate-900 text-center">
-                KARTU REFLEKSI PEMBELAJARAN
-              </h2>
-              <p className="text-[12pt] text-slate-700 text-center">
-                Umpan balik proses belajar, pemahaman materi gerak, kesulitan siswa, dan catatan evaluasi guru • Kelas: {selectedClassName} • Semester: {selectedSemester}
-              </p>
-            </div>
+        {/* ======================= BAGIAN 7: UMPAN BALIK HASIL KERJA MURID (PDF Hal. 3–4) ======================= */}
+        {(activeTab === 'all' || activeTab === 'umpan_balik') && (
+          <UmpanBalikLkmSection state={extras} onChange={updateExtras} />
+        )}
 
-            {filteredReflections.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-[11px] print:text-[8.5px] print:leading-snug border-collapse border border-slate-800">
-                  <thead>
-                    <tr className="bg-slate-100 text-slate-900 font-bold border-b border-slate-800">
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-8 print:w-auto">No</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-24 print:w-auto">Tanggal</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left w-36 print:w-auto">Nama Siswa</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-16 print:w-auto">Kelas</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left w-36 print:w-auto">Materi PJOK</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center w-20 print:w-auto">Respon</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Hal yang Dipahami & Diminati</th>
-                      <th className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-left">Kendala & Perbaikan Siswa</th>
-                      <th className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-left w-36 print:w-auto">Catatan & Umpan Balik Guru</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredReflections.map((r, idx) => (
-                      <tr key={r.id} className="align-top hover:bg-slate-50/50">
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-bold">
-                          {idx + 1}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 font-medium">
-                          {formatIndoDate(r.date)}
-                        </td>
-                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 font-bold text-slate-900">
-                          {r.studentName}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center font-semibold">
-                          {getClassName(r.classId)}
-                        </td>
-                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 font-semibold text-slate-900">
-                          {r.topic}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1 print:py-1 text-center">
-                          <span className="font-bold text-[10px] print:text-[8.5px] px-2 py-0.5 print:px-1 rounded bg-slate-100 border border-slate-300 text-slate-800">
-                            {r.emotion || 'Senang'}
-                          </span>
-                        </td>
-                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-slate-800 whitespace-pre-line leading-relaxed">
-                          {r.understood && <div><strong>Dipahami:</strong> {r.understood}</div>}
-                          {r.interestingParts && <div className="mt-1"><strong>Menarik:</strong> {r.interestingParts}</div>}
-                          {!r.understood && !r.interestingParts && '-'}
-                        </td>
-                        <td className="border border-slate-800 px-3 py-2 print:px-1.5 print:py-1 text-slate-800 whitespace-pre-line leading-relaxed">
-                          {r.difficulties && <div><strong>Kesulitan:</strong> {r.difficulties}</div>}
-                          {r.improvements && <div className="mt-1"><strong>Rencana Perbaikan:</strong> {r.improvements}</div>}
-                          {!r.difficulties && !r.improvements && '-'}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 print:px-1.5 print:py-1 text-slate-700 whitespace-pre-line">
-                          {r.teacherNotes || '-'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="p-8 text-center border border-dashed border-slate-300 rounded-lg text-slate-500 text-xs">
-                Belum ada data kartu refleksi pada filter ini.
-              </div>
-            )}
-            <OfficialSignatureBlock settings={settings} dateStr={reportDate} forceLight className="mt-8" />
-          </section>
+        {/* ======================= BAGIAN 8: REFLEKSI DAN UMPAN BALIK MURID (PDF Hal. 5–10) ======================= */}
+        {(activeTab === 'all' || activeTab === 'refleksi_murid') && (
+          <RefleksiMuridTableSection
+            state={extras}
+            onChange={updateExtras}
+            reflections={filteredReflections}
+            classes={classes}
+            subjectDisplay={subjectTitleDisplay}
+          />
+        )}
+
+        {(activeTab === 'all' || activeTab === 'refleksi_guru') && (
+          <RefleksiGuruSection state={extras} onChange={updateExtras} />
+        )}
+
+        {(activeTab === 'all' || activeTab === 'dokumentasi') && (
+          <DokumentasiPembelajaranSection
+            state={extras}
+            onChange={updateExtras}
+            settings={settings}
+            reportDate={reportDate}
+          />
         )}
       </div>
     </div>
