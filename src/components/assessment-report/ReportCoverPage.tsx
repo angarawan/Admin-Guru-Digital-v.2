@@ -147,7 +147,7 @@ export const ReportCoverPage: React.FC<ReportCoverPageProps> = ({
 
   return (
     <section
-      className={`report-sub-section report-portrait-section report-cover-page ${
+      className={`report-sub-section report-cover-page ${
         uploadedCover ? 'report-cover-uploaded' : ''
       } ${className}`}
     >
@@ -206,7 +206,7 @@ export const ReportCoverPage: React.FC<ReportCoverPageProps> = ({
 
       {/* Uploaded Full A4 Portrait Cover Image */}
       {uploadedCover ? (
-        <div className="w-full max-w-[210mm] aspect-[210/297] mx-auto bg-white border border-slate-300 shadow-sm overflow-hidden print:max-w-none print:w-[210mm] print:h-[296mm] print:border-none print:shadow-none print:m-0">
+        <div className="report-cover-uploaded-frame w-full max-w-[210mm] aspect-[210/297] mx-auto bg-white border border-slate-300 shadow-sm overflow-hidden print:border-none print:shadow-none print:m-0">
           <img
             src={uploadedCover}
             alt={`Cover ${title}`}

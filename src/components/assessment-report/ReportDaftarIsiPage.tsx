@@ -209,7 +209,7 @@ export const ReportDaftarIsiPage: React.FC<ReportDaftarIsiPageProps> = ({
 
   return (
     <section
-      className={`report-sub-section report-portrait-section report-toc-section relative py-8 px-6 sm:px-10 mb-10 print:mb-0 ${className}`}
+      className={`report-sub-section report-toc-section relative py-8 px-6 sm:px-10 mb-10 print:mb-0 ${className}`}
     >
       {watermark}
       <div className="relative z-10">

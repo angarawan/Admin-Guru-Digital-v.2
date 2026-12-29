@@ -222,12 +222,12 @@ export const PlanningReportView: React.FC<PlanningReportViewProps> = ({
   }, [computedTocPages]);
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-6 pb-12 print:space-y-0 print:pb-0">
       <style>{`
         @media print {
           ${
             activeTab === 'promes' || activeTab === 'cp_atp'
-              ? `@page { size: A4 landscape; margin: 2.5cm 2.5cm 3cm 2.5cm; @bottom-center { content: none; } @bottom-right { content: counter(page); font-family: "Times New Roman", Times, Georgia, serif; font-size: 10pt; color: #0f172a; vertical-align: top; padding-top: 8pt; } }`
+              ? `@page { size: A4 landscape; margin: 2.5cm 2.5cm 3cm 2.5cm; counter-increment: page 1; @bottom-center { content: none; } @bottom-right { content: counter(page); font-family: "Times New Roman", Times, Georgia, serif; font-size: 10pt; color: #0f172a; vertical-align: top; padding-top: 8pt; } }`
               : ''
           }
           .report-landscape-section {
@@ -239,7 +239,7 @@ export const PlanningReportView: React.FC<PlanningReportViewProps> = ({
             overflow: visible !important;
             box-sizing: border-box !important;
           }
-          .report-portrait-section {
+          .report-portrait-section:not(.report-cover-page):not(.report-toc-section):not(.report-frontmatter-section) {
             page: portrait_page !important;
             page-break-before: always;
             break-before: page;

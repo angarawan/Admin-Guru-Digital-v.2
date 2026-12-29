@@ -678,7 +678,7 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
       {/* KATA PENGANTAR */}
       {show('kata_pengantar') && (
         <section
-          className={`report-sub-section report-portrait-section report-frontmatter-section relative py-8 px-6 sm:px-10 ${
+          className={`report-sub-section report-frontmatter-section relative py-8 px-6 sm:px-10 ${
             activeTab === 'kata_pengantar' ? 'report-first-section' : ''
           }`}
         >

@@ -25,6 +25,7 @@
 @page {
   size: A4;
   margin: 2.5cm 2.5cm 3cm 2.5cm;
+  counter-increment: page 1;
   @bottom-center {
     content: none;
   }
@@ -41,6 +42,7 @@
 @page landscape_page {
   size: A4 landscape;
   margin: 2.5cm 2.5cm 3cm 2.5cm;
+  counter-increment: page 1;
   @bottom-center {
     content: none;
   }
@@ -57,6 +59,7 @@
 @page portrait_page {
   size: A4 portrait;
   margin: 2.5cm 2.5cm 3cm 2.5cm;
+  counter-increment: page 1;
   @bottom-center {
     content: none;
   }
@@ -374,6 +377,7 @@
   @page {
     size: A4;
     margin: 2.5cm 2.5cm 3cm 2.5cm;
+    counter-increment: page 1;
     @bottom-center {
       content: none;
     }
@@ -390,6 +394,7 @@
   @page landscape_page {
     size: A4 landscape;
     margin: 2.5cm 2.5cm 3cm 2.5cm;
+    counter-increment: page 1;
     @bottom-center {
       content: none;
     }
@@ -406,6 +411,7 @@
   @page portrait_page {
     size: A4 portrait;
     margin: 2.5cm 2.5cm 3cm 2.5cm;
+    counter-increment: page 1;
     @bottom-center {
       content: none;
     }
@@ -422,6 +428,8 @@
   @page cover_page {
     size: A4 portrait;
     margin: 0;
+    counter-reset: page 0;
+    counter-increment: page 0;
     @bottom-center {
       content: none;
     }
@@ -433,6 +441,8 @@
   @page cover_standard_page {
     size: A4 portrait;
     margin: 2.5cm 2.5cm 3cm 2.5cm;
+    counter-reset: page 0;
+    counter-increment: page 0;
     @bottom-center {
       content: none;
     }
@@ -444,6 +454,8 @@
   @page toc_page {
     size: A4 portrait;
     margin: 2.5cm 2.5cm 3cm 2.5cm;
+    counter-reset: page 0;
+    counter-increment: page 0;
     @bottom-center {
       content: none;
     }
@@ -452,31 +464,73 @@
     }
   }
 
+  section.report-cover-page,
   .report-cover-page {
     page: cover_standard_page !important;
   }
 
+  section.report-frontmatter-section,
+  section.report-toc-section,
   .report-frontmatter-section,
   .report-toc-section {
     page: toc_page !important;
   }
 
-  /* Start page numbering strictly at 1 on the page immediately following Daftar Isi */
-  .report-toc-section + * {
+  /* Start page numbering strictly at 1 on the page immediately following Daftar Isi (or Cover when no Daftar Isi exists) */
+  .report-toc-section + *,
+  .report-cover-page + :not(.report-toc-section):not(.report-frontmatter-section) {
     counter-reset: page 1 !important;
   }
 
+  .report-cover-page.report-cover-uploaded,
+  .report-sub-section.report-cover-uploaded,
   .report-cover-uploaded {
     page: cover_page !important;
     width: 210mm !important;
-    height: 296mm !important;
+    height: 296.5mm !important;
+    max-width: none !important;
+    max-height: none !important;
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
     border-radius: 0 !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
     overflow: hidden !important;
+    box-sizing: border-box !important;
+    break-before: auto !important;
+    page-break-before: auto !important;
+  }
+
+  .report-cover-uploaded:not(:last-child) {
     break-after: page !important;
     page-break-after: always !important;
+  }
+
+  .report-cover-uploaded .report-cover-uploaded-frame {
+    width: 210mm !important;
+    height: 296.5mm !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    display: block !important;
+    aspect-ratio: auto !important;
+  }
+
+  .report-cover-uploaded .report-cover-uploaded-frame > img {
+    width: 210mm !important;
+    height: 296.5mm !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: fill !important;
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   .report-document-tnr,
