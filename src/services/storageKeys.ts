@@ -35,4 +35,8 @@ export const STORAGE_KEYS = {
   ASSESSMENT_STS_DOCS: 'agd_assessment_sts_docs_v1',
   ASSESSMENT_STS_TOC: 'agd_assessment_sts_toc_v1',
   IMPLEMENTATION_EXTRAS: 'agd_implementation_extras_v1',
+  PLANNING_TOC: 'agd_planning_toc_v1',
+  HOMEROOM_TOC: 'agd_homeroom_toc_v1',
+  EXTRACURRICULAR_TOC: 'agd_extracurricular_toc_v1',
+  EXTRACURRICULAR_PROGRAM_TOC: 'agd_extracurricular_program_toc_v1',
 } as const;

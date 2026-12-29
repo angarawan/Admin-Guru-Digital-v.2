@@ -13,7 +13,6 @@ import {
   Upload,
   AlertCircle,
   Download,
-  RotateCcw,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -25,8 +24,10 @@ import {
 import { STORAGE_KEYS } from '../../services/storageKeys';
 import { useConfirm } from '../../context/ConfirmContext';
 import { formatSchoolName } from '../../utils/formatPersonName';
+import { cleanTabLabel, printWithTitle } from '../../utils/printDocument';
 import { OfficialSignatureBlock } from '../ui/OfficialSignatureBlock';
 import { ReportCoverPage } from '../assessment-report/ReportCoverPage';
+import { ReportDaftarIsiPage } from '../assessment-report/ReportDaftarIsiPage';
 import {
   SpreadsheetUploadSection,
   UploadedSheetData,
@@ -508,7 +509,7 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
     { id: 'jumat_sehat', label: 'Jumat Sehat', icon: Sparkles, orient: 'Lanskap' },
   ];
 
-  const handleAutoFillToc = () => {
+  const computedTocPages = useMemo<Record<string, string>>(() => {
     const absenPages = state.attendanceAttachment
       ? Math.max(
           1,
@@ -531,21 +532,33 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
     next.struktur = String(cursor);
     cursor += strukturPages;
     next.jumat_sehat = String(cursor);
-    updateState({ tocPages: next });
+    return next;
+  }, [
+    state.attendanceAttachment,
+    classStudents.length,
+    state.developmentRows.length,
+    state.inventarisPhotos.length,
+    state.strukturPhotos.length,
+  ]);
+
+  useEffect(() => {
+    const hasDiff = Object.keys(computedTocPages).some(
+      (key) => (state.tocPages[key] ?? '') !== computedTocPages[key]
+    );
+    if (hasDiff) {
+      updateState({ tocPages: { ...state.tocPages, ...computedTocPages } });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [computedTocPages]);
+
+  const handleAutoFillToc = () => {
+    updateState({ tocPages: computedTocPages });
   };
 
   return (
     <div className="space-y-6 pb-12">
       <style>{`
         @media print {
-          @page landscape_page {
-            size: A4 landscape;
-            margin: 2.5cm 2.5cm 3cm 2.5cm;
-          }
-          @page portrait_page {
-            size: A4 portrait;
-            margin: 2.5cm 2.5cm 3cm 2.5cm;
-          }
           .report-portrait-section {
             page: portrait_page;
             page-break-before: always;
@@ -581,7 +594,13 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={() => {
+                const activeLabel =
+                  activeTab === 'all'
+                    ? 'Dokumen Lengkap'
+                    : cleanTabLabel(tabs.find((t) => t.id === activeTab)?.label || 'Dokumen Lengkap');
+                printWithTitle(`Wali Kelas_${activeLabel}`);
+              }}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-orange-800 font-bold text-xs shadow-md hover:bg-orange-50 transition-all cursor-pointer shrink-0 self-start md:self-auto"
             >
               <Printer className="w-4 h-4" />
@@ -715,55 +734,19 @@ export const HomeroomReportView: React.FC<HomeroomReportViewProps> = ({
         )}
 
         {show('daftar_isi') && (
-          <section
-            className={`report-sub-section report-portrait-section report-toc-section py-8 px-6 sm:px-10 ${
-              activeTab === 'daftar_isi' ? 'report-first-section' : ''
-            }`}
-          >
-            <div className="print:hidden flex justify-end max-w-2xl mx-auto mb-4 font-sans">
-              <button
-                type="button"
-                onClick={handleAutoFillToc}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Urutkan Otomatis
-              </button>
-            </div>
-            <h2 className="text-[12pt] font-bold uppercase text-center text-slate-900 mb-8 tracking-wide">
-              DAFTAR ISI
-            </h2>
-            <div className="max-w-2xl mx-auto text-[12pt] text-slate-900">
-              <div className="text-right font-semibold mb-3">Halaman</div>
-              <div className="space-y-3">
-                {HOMEROOM_TOC.map((sec) => {
-                  const displayLabel =
-                    sec.id === 'inventaris'
-                      ? `Dokumentasi Kondisi Kelas ${classNameDisplay} Mencakup Inventaris yang Telah Didata`
-                      : sec.label;
-                  return (
-                    <div key={sec.id} className="flex items-baseline gap-2">
-                      <span className="shrink-0">{displayLabel}</span>
-                      <span className="flex-1 border-b border-dotted border-slate-700 translate-y-[-3px]" />
-                      <span className="shrink-0 w-10 text-right hidden print:inline">
-                        {state.tocPages[sec.id] || sec.defaultPage}
-                      </span>
-                      <input
-                        type="text"
-                        value={state.tocPages[sec.id] ?? sec.defaultPage}
-                        onChange={(e) =>
-                          updateState({
-                            tocPages: { ...state.tocPages, [sec.id]: e.target.value },
-                          })
-                        }
-                        className="print:hidden w-12 text-right px-1.5 py-0.5 border border-slate-300 rounded text-[11pt]"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
+          <ReportDaftarIsiPage
+            storageKey={STORAGE_KEYS.HOMEROOM_TOC}
+            defaultItems={HOMEROOM_TOC.map((sec) => ({
+              id: sec.id,
+              label:
+                sec.id === 'inventaris'
+                  ? `Dokumentasi Kondisi Kelas ${classNameDisplay} Mencakup Inventaris yang Telah Didata`
+                  : sec.label,
+              page: sec.defaultPage,
+            }))}
+            autoPages={computedTocPages}
+            className={activeTab === 'daftar_isi' ? 'report-first-section' : ''}
+          />
         )}
 
         {show('absen') &&

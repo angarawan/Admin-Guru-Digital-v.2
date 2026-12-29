@@ -10,6 +10,7 @@ import {
 import { AppSettings } from '../../types';
 import { STORAGE_KEYS } from '../../services/storageKeys';
 import { formatSubjectTitle } from '../../utils/formatPersonName';
+import { cleanTabLabel, printWithTitle } from '../../utils/printDocument';
 import { ReportCoverPage } from '../assessment-report/ReportCoverPage';
 import {
   SpreadsheetUploadSection,
@@ -118,7 +119,11 @@ export const GenericReportView: React.FC<GenericReportViewProps> = ({
   };
 
   const handlePrint = () => {
-    window.print();
+    const label =
+      activeTab === 'all'
+        ? 'Dokumen Lengkap'
+        : cleanTabLabel(tabs.find((t) => t.id === activeTab)?.label || 'Dokumen Lengkap');
+    printWithTitle(`${title}_${label}`);
   };
 
   const subjectDisplay = formatSubjectTitle(settings.subject) || 'Pendidikan Jasmani, Olahraga dan Kesehatan';
@@ -137,14 +142,6 @@ export const GenericReportView: React.FC<GenericReportViewProps> = ({
     <div className="space-y-6 pb-12">
       <style>{`
         @media print {
-          @page landscape_page {
-            size: A4 landscape;
-            margin: 2.5cm 2.5cm 3cm 2.5cm;
-          }
-          @page portrait_page {
-            size: A4 portrait;
-            margin: 2.5cm 2.5cm 3cm 2.5cm;
-          }
           .report-landscape-section {
             page: landscape_page;
             page-break-before: always;

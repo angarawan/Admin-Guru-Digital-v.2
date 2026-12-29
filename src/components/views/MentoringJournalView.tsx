@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { printWithTitle } from '../../utils/printDocument';
 import {
   UserCheck,
   Plus,
@@ -428,7 +429,7 @@ export const MentoringJournalView: React.FC<MentoringJournalViewProps> = ({
   };
 
   const handlePrint = () => {
-    window.print();
+    printWithTitle('Jurnal Pendampingan Murid');
   };
 
   return (

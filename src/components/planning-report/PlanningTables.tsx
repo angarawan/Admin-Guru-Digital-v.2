@@ -1222,6 +1222,32 @@ export const PromesSection: React.FC<{
     );
   };
 
+  const addPromesItem = () => {
+    onChangeItems([
+      ...items,
+      {
+        id: `promes-${Date.now()}`,
+        semester,
+        judulMateri: 'Materi Baru',
+        tujuanPembelajaran: ['Tuliskan tujuan pembelajaran di sini...'],
+        alokasiWaktu: '6 JP',
+        weeks: Array.from({ length: 30 }, () => ({ value: '', tone: '' as const })),
+      },
+    ]);
+  };
+
+  const updateCellValue = (itemId: string, wIdx: number, value: string) => {
+    onChangeItems(
+      items.map((item) => {
+        if (item.id !== itemId) return item;
+        const weeks = [...item.weeks];
+        const curr = weeks[wIdx] || { value: '', tone: '' as const };
+        weeks[wIdx] = { ...curr, value };
+        return { ...item, weeks };
+      })
+    );
+  };
+
   return (
     <section className={`report-sub-section report-landscape-section ${className}`}>
       <SectionToolbarToggle
@@ -1229,8 +1255,15 @@ export const PromesSection: React.FC<{
         hasAttachment={false}
         extra={
           <>
+            <button
+              type="button"
+              onClick={addPromesItem}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Tambah Materi
+            </button>
             <span className="text-[11px] text-slate-600">
-              Klik sel minggu untuk mengubah warna/status (Hijau=Efektif, Kuning=Kegiatan, Biru=Libur/STS, Merah=Sumatif)
+              Klik area sel minggu untuk ganti warna (Hijau=Efektif, Kuning=Kegiatan, Biru=Libur/STS, Merah=Sumatif); klik teksnya untuk ubah isian.
             </span>
             <UploadMiniButton onUploaded={onChangeAttachment} />
           </>
@@ -1256,7 +1289,7 @@ export const PromesSection: React.FC<{
       <CpSummaryBlock items={cpSummaries} compact />
 
       <div className="overflow-x-auto print:overflow-visible">
-        <table className="print-bordered-table w-full border-collapse border border-slate-900 text-[8.5pt] print:text-[6.8pt] print:leading-tight text-slate-900 table-fixed print:table-fixed">
+        <table className="print-bordered-table w-full min-w-[1150px] print:min-w-0 border-collapse border border-slate-900 text-[8.5pt] print:text-[6.8pt] print:leading-tight text-slate-900 table-fixed print:table-fixed">
           <colgroup>
             <col style={{ width: '24%' }} />
             <col style={{ width: '4.5%' }} />
@@ -1302,30 +1335,129 @@ export const PromesSection: React.FC<{
             <tbody key={item.id} className="keep-together break-inside-avoid">
               <tr className="bg-slate-100 font-bold">
                 <td colSpan={32} className="border border-slate-900 px-2 py-0.5 text-blue-950">
-                  {item.judulMateri}
+                  <span className="hidden print:inline">{item.judulMateri}</span>
+                  <div className="print:hidden flex items-center justify-between gap-2">
+                    <input
+                      type="text"
+                      value={item.judulMateri}
+                      onChange={(e) =>
+                        onChangeItems(
+                          items.map((x) =>
+                            x.id === item.id ? { ...x, judulMateri: e.target.value } : x
+                          )
+                        )
+                      }
+                      className="flex-1 min-w-0 font-bold text-[9pt] text-blue-950 bg-white border border-slate-300 rounded px-2 py-0.5"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => onChangeItems(items.filter((x) => x.id !== item.id))}
+                      className="shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" /> Hapus Materi
+                    </button>
+                  </div>
                 </td>
               </tr>
               <tr>
                 <td className="border border-slate-900 px-1.5 py-1 align-top leading-snug break-words text-left">
-                  <ol className="list-decimal list-outside pl-4 space-y-0.5">
+                  <ol className="hidden print:block list-decimal list-outside pl-4 space-y-0.5">
                     {item.tujuanPembelajaran.map((tp, idx) => (
                       <li key={idx} className="text-left">{tp}</li>
                     ))}
                   </ol>
+                  <div className="print:hidden space-y-1">
+                    {item.tujuanPembelajaran.map((tp, idx) => (
+                      <div key={idx} className="flex items-start gap-1">
+                        <span className="text-[8.5pt] text-slate-500 pt-1 shrink-0">
+                          {idx + 1}.
+                        </span>
+                        <textarea
+                          rows={2}
+                          value={tp}
+                          onChange={(e) => {
+                            const nextTps = [...item.tujuanPembelajaran];
+                            nextTps[idx] = e.target.value;
+                            onChangeItems(
+                              items.map((x) =>
+                                x.id === item.id ? { ...x, tujuanPembelajaran: nextTps } : x
+                              )
+                            );
+                          }}
+                          className="flex-1 min-w-0 border border-slate-200 rounded px-1.5 py-0.5 text-[8.5pt] leading-snug bg-white"
+                        />
+                        {item.tujuanPembelajaran.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextTps = item.tujuanPembelajaran.filter((_, i) => i !== idx);
+                              onChangeItems(
+                                items.map((x) =>
+                                  x.id === item.id ? { ...x, tujuanPembelajaran: nextTps } : x
+                                )
+                              );
+                            }}
+                            title="Hapus baris TP"
+                            className="p-0.5 text-rose-600 hover:bg-rose-50 rounded cursor-pointer shrink-0 mt-0.5"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChangeItems(
+                          items.map((x) =>
+                            x.id === item.id
+                              ? {
+                                  ...x,
+                                  tujuanPembelajaran: [...x.tujuanPembelajaran, ''],
+                                }
+                              : x
+                          )
+                        )
+                      }
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-600 hover:underline cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" /> Tambah TP
+                    </button>
+                  </div>
                 </td>
                 <td className="border border-slate-900 px-1 py-1.5 align-top text-center font-bold">
-                  {item.alokasiWaktu}
+                  <span className="hidden print:inline">{item.alokasiWaktu}</span>
+                  <input
+                    type="text"
+                    value={item.alokasiWaktu}
+                    onChange={(e) =>
+                      onChangeItems(
+                        items.map((x) =>
+                          x.id === item.id ? { ...x, alokasiWaktu: e.target.value } : x
+                        )
+                      )
+                    }
+                    className="print:hidden w-full text-center border border-slate-200 rounded px-0.5 py-0.5 text-[8.5pt] bg-white"
+                  />
                 </td>
                 {item.weeks.map((cell, wIdx) => (
                   <td
                     key={wIdx}
                     onClick={() => cycleCell(item.id, wIdx)}
-                    title="Klik untuk ganti warna status minggu"
+                    title="Klik area sel untuk ganti warna status minggu"
                     className={`border border-slate-900 px-0.5 py-1 text-center align-middle cursor-pointer print:cursor-default ${TONE_BG[cell.tone]}`}
                   >
-                    <span className="text-[7.5pt] print:text-[6pt] break-words leading-tight block">
+                    <span className="hidden print:block text-[6pt] break-words leading-tight">
                       {cell.value}
                     </span>
+                    <input
+                      type="text"
+                      value={cell.value}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => updateCellValue(item.id, wIdx, e.target.value)}
+                      title="Ketik isi sel minggu (mis. 3, STS, SAS, Lib, Keg) — klik pinggir sel untuk ganti warna"
+                      className="print:hidden w-full text-center bg-transparent focus:bg-white/90 focus:outline-none focus:ring-1 focus:ring-blue-500 rounded px-0 py-0.5 text-[7.5pt] leading-tight"
+                    />
                   </td>
                 ))}
               </tr>

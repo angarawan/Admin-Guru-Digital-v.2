@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { printWithTitle } from '../../utils/printDocument';
 import {
   FileText,
   Printer,
@@ -328,21 +329,25 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
   };
 
   const handlePrint = () => {
-    window.print();
+    const tabLabels: Record<ReportTab, string> = {
+      all: 'Dokumen Lengkap',
+      cover: 'Cover',
+      daftar_isi: 'Daftar Isi',
+      jurnal: 'Jurnal Mengajar',
+      absensi: 'Absensi Murid',
+      tindak_lanjut: 'Tindak Lanjut',
+      umpan_balik: 'Umpan Balik LKM',
+      refleksi_murid: 'Refleksi Murid',
+      refleksi_guru: 'Refleksi Guru 4F',
+      dokumentasi: 'Dokumentasi',
+    };
+    printWithTitle(`Pelaksanaan_${tabLabels[activeTab] || 'Dokumen Lengkap'}`);
   };
 
   return (
     <div className="space-y-6 pb-12">
       <style>{`
         @media print {
-          @page portrait_page {
-            size: A4 portrait;
-            margin: 2.5cm 2.5cm 3cm 2.5cm;
-          }
-          @page landscape_page {
-            size: A4 landscape;
-            margin: 2.5cm 2.5cm 3cm 2.5cm;
-          }
           .report-portrait-section {
             page: portrait_page;
           }
@@ -538,11 +543,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
             numbered
             autoPages={(() => {
               let cursor = 1;
-              const p1 = cursor; // Modul Ajar
-              cursor += 1;
-              const p2 = cursor; // LKM
-              cursor += 1;
-              const p3 = cursor; // Jurnal mengajar
+              const p3 = cursor; // Jurnal mengajar (dimulai halaman 1 tepat setelah Daftar Isi)
               cursor += Math.max(1, Math.ceil(Math.max(filteredJournals.length, 1) / 14));
               const p4 = cursor; // Daftar hadir
               cursor += Math.max(1, perClassAttendanceReports.length);
@@ -550,7 +551,7 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
               cursor += 1 + Math.max(1, extras.tindakLanjutDocs.length);
               const p6 = cursor; // Umpan balik LKM (2 foto berdampingan per halaman)
               cursor += Math.max(1, Math.ceil(Math.max(extras.umpanBalikDocs.length, 1) / 2));
-              const p7 = cursor; // Refleksi murid (tabel 8 kolom + kartu refleksi)
+              const p7 = cursor; // Refleksi murid (tabel dinamis)
               const refleksiCount = Math.max(
                 extras.refleksiCustomRows?.length || 0,
                 extras.refleksiMuridRows.length,
@@ -560,10 +561,10 @@ export const LearningImplementationReportView: React.FC<LearningImplementationRe
               cursor += refleksiRowsPages;
               const p8 = cursor; // Refleksi guru 4F
               cursor += 2;
-              const p9 = cursor; // Dokumentasi foto kegiatan pembelajaran (2 foto bertumpuk per halaman)
+              const p9 = cursor; // Dokumentasi foto kegiatan pembelajaran
               return {
-                'impl-1': String(p1),
-                'impl-2': String(p2),
+                'impl-1': '-',
+                'impl-2': '-',
                 'impl-3': String(p3),
                 'impl-4': String(p4),
                 'impl-5': String(p5),

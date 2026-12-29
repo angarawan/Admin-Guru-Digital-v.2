@@ -23,6 +23,7 @@ import {
   AppSettings,
 } from '../../types';
 import { normalizeClassKey } from '../../services/storage';
+import { printWithTitle } from '../../utils/printDocument';
 import { SchoolKopHeader } from '../ui/SchoolKopHeader';
 import { OfficialSignatureBlock } from '../ui/OfficialSignatureBlock';
 import { formatPersonName, formatSchoolName, formatSubjectTitle } from '../../utils/formatPersonName';
@@ -933,7 +934,14 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
   };
 
   const handlePrint = () => {
-    window.print();
+    const tabMap: Record<string, string> = {
+      akhir: 'Akhir',
+      pengetahuan: 'Pengetahuan',
+      keterampilan: 'Keterampilan',
+      sikap: 'Sikap',
+    };
+    const tabName = tabMap[activeTab] || activeTab;
+    printWithTitle(`Rekapan Nilai ${tabName}_${activeClass?.name || 'Kelas'}`);
   };
 
   const getPredicateBadgeClass = (predicate: string) => {
@@ -951,6 +959,17 @@ export const GradesRecapView: React.FC<GradesRecapViewProps> = ({
           @page {
             size: A4 landscape;
             margin: 2.5cm 2.5cm 3cm 2.5cm;
+            @bottom-center {
+              content: none;
+            }
+            @bottom-right {
+              content: counter(page);
+              font-family: "Times New Roman", Times, Georgia, serif;
+              font-size: 10pt;
+              color: #0f172a;
+              vertical-align: top;
+              padding-top: 8pt;
+            }
           }
         }
       `}</style>

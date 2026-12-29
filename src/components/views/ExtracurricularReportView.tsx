@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Printer,
   BookOpen,
@@ -25,7 +25,9 @@ import {
 } from '../../utils/formatPersonName';
 import { FormattedManualText } from '../ui/FormattedManualText';
 import { formatIndoDate } from '../../utils/dateFormat';
+import { cleanTabLabel, printWithTitle } from '../../utils/printDocument';
 import { ReportCoverPage } from '../assessment-report/ReportCoverPage';
+import { ReportDaftarIsiPage } from '../assessment-report/ReportDaftarIsiPage';
 import {
   SpreadsheetUploadSection,
   UploadedSheetData,
@@ -397,18 +399,40 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
       />
     ) : null;
 
+  const computedTocPages = useMemo<Record<string, string>>(() => {
+    const absenPages =
+      state.attendanceAttachment?.fileType === 'pdf' &&
+      state.attendanceAttachment.pdfPages?.length
+        ? state.attendanceAttachment.pdfPages.length
+        : 1;
+    const docPages = Math.max(1, Math.ceil(state.photos.length / 2));
+    return {
+      materi: '1',
+      tujuan: '1',
+      target: '1',
+      harapan: '2',
+      uraian: '2',
+      sarpras: '2',
+      absen: '3',
+      dokumentasi: String(3 + absenPages),
+      penutup: String(3 + absenPages + docPages),
+    };
+  }, [state.attendanceAttachment, state.photos.length]);
+
+  useEffect(() => {
+    const hasDiff = Object.keys(computedTocPages).some(
+      (key) => (state.tocPages[key] ?? '') !== computedTocPages[key]
+    );
+    if (hasDiff) {
+      updateState({ tocPages: { ...state.tocPages, ...computedTocPages } });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [computedTocPages]);
+
   return (
     <div className="space-y-6 pb-12">
       <style>{`
         @media print {
-          @page portrait_page {
-            size: A4 portrait;
-            margin: 2.5cm 2.5cm 3cm 2.5cm;
-          }
-          @page landscape_page {
-            size: A4 landscape;
-            margin: 2.5cm 2.5cm 3cm 2.5cm;
-          }
           .report-portrait-section {
             page: portrait_page;
             page-break-before: always;
@@ -457,7 +481,26 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => {
+                  const ekskul = state.namaEkskul?.trim() || 'Ekstrakurikuler';
+                  if (mode === 'program') {
+                    const label =
+                      programTab === 'all'
+                        ? 'Dokumen Lengkap'
+                        : cleanTabLabel(
+                            PROGRAM_TABS.find((t) => t.id === programTab)?.label || 'Dokumen Lengkap'
+                          );
+                    printWithTitle(`Program Ekskul ${ekskul}_${label}`);
+                  } else {
+                    const label =
+                      activeTab === 'all'
+                        ? 'Dokumen Lengkap'
+                        : cleanTabLabel(
+                            tabs.find((t) => t.id === activeTab)?.label || 'Dokumen Lengkap'
+                          );
+                    printWithTitle(`Pelaksanaan Ekskul ${ekskul}_${label}`);
+                  }
+                }}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-rose-800 font-bold text-xs shadow-md hover:bg-rose-50 transition-all cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
@@ -678,72 +721,17 @@ export const ExtracurricularReportView: React.FC<ExtracurricularReportViewProps>
         )}
 
         {show('daftar_isi') && (
-          <section
-            className={`report-sub-section report-portrait-section report-toc-section relative py-8 px-6 sm:px-10 ${
-              activeTab === 'daftar_isi' ? 'report-first-section' : ''
-            }`}
-          >
-            <WatermarkLayer />
-            <div className="relative z-10">
-              <div className="print:hidden mb-4 flex justify-end font-sans">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const absenPages =
-                      state.attendanceAttachment?.fileType === 'pdf' &&
-                      state.attendanceAttachment.pdfPages?.length
-                        ? state.attendanceAttachment.pdfPages.length
-                        : 1;
-                    const docPages = Math.max(1, Math.ceil(state.photos.length / 2));
-                    updateState({
-                      tocPages: {
-                        materi: '1',
-                        tujuan: '1',
-                        target: '1',
-                        harapan: '2',
-                        uraian: '2',
-                        sarpras: '2',
-                        absen: '3',
-                        dokumentasi: String(3 + absenPages),
-                        penutup: String(3 + absenPages + docPages),
-                      },
-                    });
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Urutkan Otomatis
-                </button>
-              </div>
-              <h2 className="text-[12pt] font-bold uppercase text-center text-slate-900 mb-8 tracking-wide">
-                DAFTAR ISI
-              </h2>
-              <div className="max-w-2xl mx-auto text-[12pt] text-slate-900">
-                <div className="text-right font-semibold mb-3">Halaman</div>
-                <div className="space-y-3">
-                  {EKSKUL_TOC.map((sec) => (
-                    <div key={sec.id} className="flex items-baseline gap-2">
-                      <span className="shrink-0 max-w-[82%]">{sec.label}</span>
-                      <span className="flex-1 border-b border-dotted border-slate-700 translate-y-[-3px]" />
-                      <span className="shrink-0 w-8 text-right hidden print:inline">
-                        {state.tocPages[sec.id] || sec.defaultPage}
-                      </span>
-                      <input
-                        type="text"
-                        value={state.tocPages[sec.id] ?? sec.defaultPage}
-                        onChange={(e) =>
-                          updateState({
-                            tocPages: { ...state.tocPages, [sec.id]: e.target.value },
-                          })
-                        }
-                        className="print:hidden w-12 text-right px-1.5 py-0.5 border border-slate-300 rounded text-[11pt] bg-white"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </section>
+          <ReportDaftarIsiPage
+            storageKey={STORAGE_KEYS.EXTRACURRICULAR_TOC}
+            defaultItems={EKSKUL_TOC.map((sec) => ({
+              id: sec.id,
+              label: sec.label,
+              page: sec.defaultPage,
+            }))}
+            autoPages={computedTocPages}
+            watermark={<WatermarkLayer />}
+            className={activeTab === 'daftar_isi' ? 'report-first-section' : ''}
+          />
         )}
 
         {show('isi') && (

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { cleanTabLabel, printWithTitle } from '../../utils/printDocument';
 import {
   Award,
   Printer,
@@ -713,7 +714,19 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
   ]);
 
   const handlePrint = () => {
-    window.print();
+    const tabLabels: Record<AssessmentTab, string> = {
+      all: 'Dokumen Lengkap',
+      cover: 'Cover',
+      daftar_isi: 'Daftar Isi',
+      kisi_kisi: 'Kisi-kisi Soal',
+      instrumen_soal: 'Instrumen Soal',
+      analisis_kuantitatif: 'Analisis Kualitatif Kuantitatif',
+      daftar_nilai: 'Daftar Nilai',
+      tindak_lanjut: 'Rencana Tindak Lanjut',
+      dokumentasi: 'Dokumentasi',
+    };
+    const prefix = assessmentMode === 'sts' ? 'Penilaian STS' : 'Penilaian';
+    printWithTitle(`${prefix}_${cleanTabLabel(tabLabels[activeTab] || 'Dokumen Lengkap')}`);
   };
 
   const handleExportDaftarNilaiExcel = () => {
@@ -816,14 +829,6 @@ export const AssessmentReportView: React.FC<AssessmentReportViewProps> = ({
       {/* Mixed Orientation Print Rules */}
       <style>{`
         @media print {
-          @page landscape_page {
-            size: A4 landscape;
-            margin: 2.5cm 2.5cm 3cm 2.5cm;
-          }
-          @page portrait_page {
-            size: A4 portrait;
-            margin: 2.5cm 2.5cm 3cm 2.5cm;
-          }
           .report-landscape-section {
             page: landscape_page !important;
             page-break-before: always;

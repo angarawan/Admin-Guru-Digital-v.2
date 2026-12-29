@@ -22,6 +22,7 @@ import {
 } from '../../types';
 import { Modal } from '../ui/Modal';
 import { useConfirm } from '../../context/ConfirmContext';
+import { printWithTitle } from '../../utils/printDocument';
 
 const ISSUE_TOPIC_SUGGESTIONS = [
   'Terlambat masuk kelas',
@@ -799,7 +800,9 @@ export const ReflectionCardView: React.FC<ReflectionCardViewProps> = ({
             <div className="flex justify-between items-center pt-3 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() =>
+                  printWithTitle(`Kartu Refleksi_${activeCard?.studentName || 'Murid'}`)
+                }
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 <Printer className="w-3.5 h-3.5" />

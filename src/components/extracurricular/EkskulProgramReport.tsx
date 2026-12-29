@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   List,
@@ -8,7 +8,6 @@ import {
   CheckSquare,
   Plus,
   Trash2,
-  RotateCcw,
 } from 'lucide-react';
 import { AppSettings } from '../../types';
 import { STORAGE_KEYS } from '../../services/storageKeys';
@@ -19,6 +18,7 @@ import {
 } from '../../utils/formatPersonName';
 import { formatIndoDate } from '../../utils/dateFormat';
 import { ReportCoverPage } from '../assessment-report/ReportCoverPage';
+import { ReportDaftarIsiPage } from '../assessment-report/ReportDaftarIsiPage';
 
 export interface PembinaSigner {
   name: string;
@@ -116,8 +116,8 @@ function makeCells(greenKeys: string[], blackKeys: string[]): Record<string, Cel
 }
 
 const PROGRAM_TOC = [
-  { id: 'kata_pengantar', label: 'A. Kata Pengantar', indent: false, defaultPage: 'i' },
-  { id: 'daftar_isi', label: 'B. Daftar Isi', indent: false, defaultPage: 'ii' },
+  { id: 'kata_pengantar', label: 'A. Kata Pengantar', indent: false, defaultPage: '' },
+  { id: 'daftar_isi', label: 'B. Daftar Isi', indent: false, defaultPage: '' },
   { id: 'bab1', label: 'BAB I Pendahuluan', indent: false, defaultPage: '1' },
   { id: 'latar_belakang', label: '1. Latar Belakang', indent: true, defaultPage: '1' },
   { id: 'maksud_tujuan', label: '2. Maksud dan Tujuan', indent: true, defaultPage: '1' },
@@ -533,6 +533,45 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
   const scheduleKey = isGenap ? 'scheduleRowsGenap' : 'scheduleRowsGanjil';
   const scheduleRows = isGenap ? state.scheduleRowsGenap : state.scheduleRowsGanjil;
 
+  const computedTocPages = useMemo<Record<string, string>>(() => {
+    const orgRowsCount = state.orgRoles.reduce(
+      (acc, r) => acc + Math.max(1, r.members.split('\n').filter((m) => m.trim()).length),
+      0
+    );
+    const orgPages = Math.max(1, Math.ceil(orgRowsCount / 28));
+    const materiPages = Math.max(1, Math.ceil(Math.max(state.materiGroups.length, 1) / 3));
+    const schedPages = Math.max(1, Math.ceil(Math.max(scheduleRows.length, 1) / 18));
+    const bab1 = 1;
+    const bab2 = bab1 + 1;
+    const waktu = bab2 + orgPages;
+    const materi = waktu;
+    const prog = materi + materiPages;
+    const penutup = prog + schedPages;
+    return {
+      kata_pengantar: '',
+      daftar_isi: '',
+      bab1: String(bab1),
+      latar_belakang: String(bab1),
+      maksud_tujuan: String(bab1),
+      bab2: String(bab2),
+      pengorganisasian: String(bab2),
+      waktu_tempat: String(waktu),
+      materi: String(materi),
+      program_kegiatan: String(prog),
+      penutup: String(penutup),
+    };
+  }, [state.orgRoles, state.materiGroups.length, scheduleRows.length]);
+
+  useEffect(() => {
+    const hasDiff = Object.keys(computedTocPages).some(
+      (key) => (state.tocPages[key] ?? '') !== computedTocPages[key]
+    );
+    if (hasDiff) {
+      onUpdateState({ tocPages: { ...state.tocPages, ...computedTocPages } });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [computedTocPages]);
+
   const WatermarkLayer = () =>
     watermarkDataUrl ? (
       <img
@@ -639,7 +678,7 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
       {/* KATA PENGANTAR */}
       {show('kata_pengantar') && (
         <section
-          className={`report-sub-section report-portrait-section relative py-8 px-6 sm:px-10 ${
+          className={`report-sub-section report-portrait-section report-frontmatter-section relative py-8 px-6 sm:px-10 ${
             activeTab === 'kata_pengantar' ? 'report-first-section' : ''
           }`}
         >
@@ -670,99 +709,26 @@ export const EkskulProgramReport: React.FC<EkskulProgramReportProps> = ({
 
       {/* DAFTAR ISI */}
       {show('daftar_isi') && (
-        <section
-          className={`report-sub-section report-portrait-section report-toc-section relative py-8 px-6 sm:px-10 ${
-            activeTab === 'daftar_isi' ? 'report-first-section' : ''
-          }`}
-        >
-          <WatermarkLayer />
-          <div className="relative z-10">
-            <div className="print:hidden flex justify-end max-w-2xl mx-auto mb-4 font-sans">
-              <button
-                type="button"
-                onClick={() => {
-                  const orgRowsCount = state.orgRoles.reduce(
-                    (acc, r) => acc + Math.max(1, r.members.split('\n').filter((m) => m.trim()).length),
-                    0
-                  );
-                  const orgPages = Math.max(1, Math.ceil(orgRowsCount / 28));
-                  const materiPages = Math.max(1, Math.ceil(Math.max(state.materiGroups.length, 1) / 3));
-                  const schedRows =
-                    semester === 'Genap' ? state.scheduleRowsGenap : state.scheduleRowsGanjil;
-                  const schedPages = Math.max(1, Math.ceil(Math.max(schedRows.length, 1) / 18));
-                  const bab1 = 1;
-                  const bab2 = bab1 + 1;
-                  const waktu = bab2 + orgPages;
-                  const materi = waktu;
-                  const prog = materi + materiPages;
-                  const penutup = prog + schedPages;
-                  onUpdateState({
-                    tocPages: {
-                      kata_pengantar: 'i',
-                      daftar_isi: 'ii',
-                      bab1: String(bab1),
-                      latar_belakang: String(bab1),
-                      maksud_tujuan: String(bab1),
-                      bab2: String(bab2),
-                      pengorganisasian: String(bab2),
-                      waktu_tempat: String(waktu),
-                      materi: String(materi),
-                      program_kegiatan: String(prog),
-                      penutup: String(penutup),
-                    },
-                  });
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Urutkan Otomatis
-              </button>
-            </div>
-            <h2 className="text-[12pt] font-bold uppercase text-center text-slate-900 mb-8 tracking-wide">
-              DAFTAR ISI
-            </h2>
-            <div className="max-w-2xl mx-auto text-[12pt] text-slate-900">
-              <div className="text-right font-semibold mb-3">Halaman</div>
-              <div className="space-y-2.5">
-                {PROGRAM_TOC.map((sec) => {
-                  const displayLabel =
-                    sec.id === 'pengorganisasian'
-                      ? `1. Pengorganisasian dan Anggota ${namaEkskul} ${schoolDisplay} Tahun ${state.orgTitleYear || academicYear}`
-                      : sec.id === 'materi'
-                      ? `3. Materi Kegiatan Ekstrakurikuler ${namaEkskul}`
-                      : sec.id === 'program_kegiatan'
-                      ? `4. Program Kegiatan Ekstrakurikuler ${namaEkskul}`
-                      : sec.label;
-                  const isBold = !sec.indent;
-                  return (
-                    <div
-                      key={sec.id}
-                      className={`flex items-baseline gap-2 ${sec.indent ? 'pl-6' : ''} ${
-                        isBold ? 'font-bold' : ''
-                      }`}
-                    >
-                      <span className="shrink-0 max-w-[82%]">{displayLabel}</span>
-                      <span className="flex-1 border-b border-dotted border-slate-700 translate-y-[-3px]" />
-                      <span className="shrink-0 w-8 text-right hidden print:inline">
-                        {state.tocPages[sec.id] || sec.defaultPage}
-                      </span>
-                      <input
-                        type="text"
-                        value={state.tocPages[sec.id] ?? sec.defaultPage}
-                        onChange={(e) =>
-                          onUpdateState({
-                            tocPages: { ...state.tocPages, [sec.id]: e.target.value },
-                          })
-                        }
-                        className="print:hidden w-12 text-right px-1.5 py-0.5 border border-slate-300 rounded text-[11pt] bg-white font-normal"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </section>
+        <ReportDaftarIsiPage
+          storageKey={STORAGE_KEYS.EXTRACURRICULAR_PROGRAM_TOC}
+          defaultItems={PROGRAM_TOC.map((sec) => ({
+            id: sec.id,
+            label:
+              sec.id === 'pengorganisasian'
+                ? `1. Pengorganisasian dan Anggota ${namaEkskul} ${schoolDisplay} Tahun ${state.orgTitleYear || academicYear}`
+                : sec.id === 'materi'
+                ? `3. Materi Kegiatan Ekstrakurikuler ${namaEkskul}`
+                : sec.id === 'program_kegiatan'
+                ? `4. Program Kegiatan Ekstrakurikuler ${namaEkskul}`
+                : sec.label,
+            page: sec.defaultPage,
+            indent: sec.indent,
+            bold: !sec.indent,
+          }))}
+          autoPages={computedTocPages}
+          watermark={<WatermarkLayer />}
+          className={activeTab === 'daftar_isi' ? 'report-first-section' : ''}
+        />
       )}
 
       {/* BAB I PENDAHULUAN */}

@@ -15,6 +15,7 @@ import { SchoolKopHeader } from '../ui/SchoolKopHeader';
 import { OfficialSignatureBlock } from '../ui/OfficialSignatureBlock';
 import { formatSchoolName } from '../../utils/formatPersonName';
 import { formatDateDmy, normalizeIsoDate } from '../../utils/dateFormat';
+import { printWithTitle } from '../../utils/printDocument';
 
 interface AttendanceRecapViewProps {
   students: Student[];
@@ -220,7 +221,7 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
   };
 
   const handlePrint = () => {
-    window.print();
+    printWithTitle(`Rekapan Absensi_${activeClass?.name || 'Kelas'}`);
   };
 
   const getDateTextClass = (status: string) => {
@@ -239,6 +240,17 @@ export const AttendanceRecapView: React.FC<AttendanceRecapViewProps> = ({
           @page {
             size: A4 landscape;
             margin: 2.5cm 2.5cm 3cm 2.5cm;
+            @bottom-center {
+              content: none;
+            }
+            @bottom-right {
+              content: counter(page);
+              font-family: "Times New Roman", Times, Georgia, serif;
+              font-size: 10pt;
+              color: #0f172a;
+              vertical-align: top;
+              padding-top: 8pt;
+            }
           }
         }
       `}</style>

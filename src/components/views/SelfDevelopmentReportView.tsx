@@ -13,6 +13,7 @@ import { AppSettings } from '../../types';
 import { STORAGE_KEYS } from '../../services/storageKeys';
 import { useConfirm } from '../../context/ConfirmContext';
 import { formatSchoolName } from '../../utils/formatPersonName';
+import { cleanTabLabel, printWithTitle } from '../../utils/printDocument';
 import { OfficialSignatureBlock } from '../ui/OfficialSignatureBlock';
 import { FormattedManualText } from '../ui/FormattedManualText';
 import { ReportCoverPage } from '../assessment-report/ReportCoverPage';
@@ -238,10 +239,6 @@ export const SelfDevelopmentReportView: React.FC<SelfDevelopmentReportViewProps>
     <div className="space-y-6 pb-12">
       <style>{`
         @media print {
-          @page portrait_page {
-            size: A4 portrait;
-            margin: 2.5cm 2.5cm 3cm 2.5cm;
-          }
           .report-portrait-section {
             page: portrait_page;
             page-break-before: always;
@@ -281,7 +278,15 @@ export const SelfDevelopmentReportView: React.FC<SelfDevelopmentReportViewProps>
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => {
+                  const label =
+                    activeTab === 'all'
+                      ? 'Dokumen Lengkap'
+                      : cleanTabLabel(
+                          tabs.find((t) => t.id === activeTab)?.label || 'Dokumen Lengkap'
+                        );
+                  printWithTitle(`Pengembangan Diri_${label}`);
+                }}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-blue-800 font-bold text-xs shadow-md hover:bg-blue-50 transition-all cursor-pointer"
               >
                 <Printer className="w-4 h-4" />

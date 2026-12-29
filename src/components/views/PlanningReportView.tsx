@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Printer,
   BookOpen,
@@ -18,14 +18,16 @@ import { AppSettings, ClassItem, PeriodTime, ScheduleItem } from '../../types';
 import { STORAGE_KEYS } from '../../services/storageKeys';
 import { useConfirm } from '../../context/ConfirmContext';
 import { formatSubjectTitle } from '../../utils/formatPersonName';
+import { cleanTabLabel, printWithTitle } from '../../utils/printDocument';
 import { ReportCoverPage } from '../assessment-report/ReportCoverPage';
+import { ReportDaftarIsiPage } from '../assessment-report/ReportDaftarIsiPage';
 import {
   createDefaultPlanningReport,
   PlanningReportState,
+  TOC_SECTIONS,
 } from '../planning-report/planningDefaults';
 import {
   CpAtpSection,
-  DaftarIsiSection,
   JadwalMengajarSection,
   KalenderPendidikanSection,
   KktpSectionView,
@@ -155,22 +157,78 @@ export const PlanningReportView: React.FC<PlanningReportViewProps> = ({
     'Pendidikan Jasmani, Olahraga dan Kesehatan'
   );
 
+  const computedTocPages = useMemo<Record<string, string>>(() => {
+    const attPages = (
+      att: typeof state.kalenderAttachment,
+      fallback: number
+    ) => {
+      if (!att) return Math.max(1, fallback);
+      if (att.fileType === 'pdf') return Math.max(1, att.pdfPages?.length || 1);
+      return Math.max(1, Math.ceil((att.rows?.length || 1) / 30));
+    };
+    const protaRows = state.protaItems.reduce(
+      (acc, it) => acc + Math.max(1, it.tujuanPembelajaran?.length || 1),
+      0
+    );
+    const promesList = semester === 'Ganjil' ? state.promesGanjil : state.promesGenap;
+    const promesRows = promesList.length;
+    let cursor = 1;
+    const next: Record<string, string> = {};
+    next.kalender = String(cursor);
+    cursor += attPages(state.kalenderAttachment, 1);
+    next.jadwal = String(cursor);
+    cursor += attPages(state.jadwalAttachment, 1);
+    next.minggu_efektif = String(cursor);
+    cursor += 1;
+    next.prota = String(cursor);
+    cursor += attPages(state.protaAttachment, Math.ceil(Math.max(protaRows, 1) / 10));
+    next.promes = String(cursor);
+    cursor += attPages(state.promesAttachment, Math.ceil(Math.max(promesRows, 1) / 2));
+    next.cp_atp = String(cursor);
+    cursor += attPages(state.atpAttachment, Math.ceil(Math.max(state.atpRows.length, 1) / 6));
+    next.modul_ajar = String(cursor);
+    cursor += attPages(
+      state.modulAttachment,
+      Math.ceil(Math.max(state.modulRows.length, 1) / 3)
+    );
+    next.lkm = String(cursor);
+    cursor += attPages(state.lkmAttachment, 2);
+    next.kktp = String(cursor);
+    return next;
+  }, [
+    semester,
+    state.kalenderAttachment,
+    state.jadwalAttachment,
+    state.protaItems,
+    state.protaAttachment,
+    state.promesGanjil,
+    state.promesGenap,
+    state.promesAttachment,
+    state.atpAttachment,
+    state.atpRows.length,
+    state.modulAttachment,
+    state.modulRows.length,
+    state.lkmAttachment,
+  ]);
+
+  useEffect(() => {
+    const hasDiff = Object.keys(computedTocPages).some(
+      (key) => (state.tocPages[key] ?? '') !== computedTocPages[key]
+    );
+    if (hasDiff) {
+      updateState({ tocPages: { ...state.tocPages, ...computedTocPages } });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [computedTocPages]);
+
   return (
     <div className="space-y-6 pb-12">
       <style>{`
         @media print {
           ${
             activeTab === 'promes' || activeTab === 'cp_atp'
-              ? `@page { size: A4 landscape; margin: 2.5cm 2.5cm 3cm 2.5cm; }`
+              ? `@page { size: A4 landscape; margin: 2.5cm 2.5cm 3cm 2.5cm; @bottom-center { content: none; } @bottom-right { content: counter(page); font-family: "Times New Roman", Times, Georgia, serif; font-size: 10pt; color: #0f172a; vertical-align: top; padding-top: 8pt; } }`
               : ''
-          }
-          @page landscape_page {
-            size: A4 landscape;
-            margin: 2.5cm 2.5cm 3cm 2.5cm;
-          }
-          @page portrait_page {
-            size: A4 portrait;
-            margin: 2.5cm 2.5cm 3cm 2.5cm;
           }
           .report-landscape-section {
             page: landscape_page !important;
@@ -221,7 +279,11 @@ export const PlanningReportView: React.FC<PlanningReportViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => {
+                  const activeLabel =
+                    tabs.find((t) => t.id === activeTab)?.label || 'Dokumen Lengkap';
+                  printWithTitle(`Perencanaan_${cleanTabLabel(activeLabel)}`);
+                }}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-teal-800 font-bold text-xs shadow-md hover:bg-teal-50 transition-all cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
@@ -330,50 +392,14 @@ export const PlanningReportView: React.FC<PlanningReportViewProps> = ({
         )}
 
         {show('daftar_isi') && (
-          <DaftarIsiSection
-            tocPages={state.tocPages}
-            onUpdatePage={(id, val) =>
-              updateState({ tocPages: { ...state.tocPages, [id]: val } })
-            }
-            onAutoFill={() => {
-              const attPages = (
-                att: typeof state.kalenderAttachment,
-                fallback: number
-              ) => {
-                if (!att) return Math.max(1, fallback);
-                if (att.fileType === 'pdf') return Math.max(1, att.pdfPages?.length || 1);
-                return Math.max(1, Math.ceil((att.rows?.length || 1) / 30));
-              };
-              const protaRows = state.protaItems.reduce(
-                (acc, it) => acc + Math.max(1, it.tujuanPembelajaran?.length || 1),
-                0
-              );
-              const promesList = semester === 'Ganjil' ? state.promesGanjil : state.promesGenap;
-              const promesRows = promesList.length;
-              let cursor = 1;
-              const next: Record<string, string> = {};
-              next.kalender = String(cursor);
-              cursor += attPages(state.kalenderAttachment, 1);
-              next.jadwal = String(cursor);
-              cursor += attPages(state.jadwalAttachment, 1);
-              next.minggu_efektif = String(cursor);
-              cursor += 1;
-              next.prota = String(cursor);
-              cursor += attPages(state.protaAttachment, Math.ceil(Math.max(protaRows, 1) / 10));
-              next.promes = String(cursor);
-              cursor += attPages(state.promesAttachment, Math.ceil(Math.max(promesRows, 1) / 2));
-              next.cp_atp = String(cursor);
-              cursor += attPages(state.atpAttachment, Math.ceil(Math.max(state.atpRows.length, 1) / 6));
-              next.modul_ajar = String(cursor);
-              cursor += attPages(
-                state.modulAttachment,
-                Math.ceil(Math.max(state.modulRows.length, 1) / 3)
-              );
-              next.lkm = String(cursor);
-              cursor += attPages(state.lkmAttachment, 2);
-              next.kktp = String(cursor);
-              updateState({ tocPages: next });
-            }}
+          <ReportDaftarIsiPage
+            storageKey={STORAGE_KEYS.PLANNING_TOC}
+            defaultItems={TOC_SECTIONS.map((s) => ({
+              id: s.id,
+              label: s.label,
+              page: s.defaultPage,
+            }))}
+            autoPages={computedTocPages}
             className={activeTab === 'daftar_isi' ? 'report-first-section' : ''}
           />
         )}

@@ -46,12 +46,11 @@ export const OfficialSignatureBlock: React.FC<OfficialSignatureBlockProps> = ({
 
   const textMain = forceLight ? 'text-slate-900' : 'text-slate-900 dark:text-slate-100';
   const textSub = forceLight ? 'text-slate-700' : 'text-slate-700 dark:text-slate-300';
-  const borderCol = forceLight ? 'border-slate-200' : 'border-slate-200 dark:border-slate-800';
   const roleRight = rightRoleLabel.replace(/,\s*$/, '');
 
   return (
     <div
-      className={`official-signature-block pt-4 print:pt-3 border-t ${borderCol} text-[10.5pt] print:text-[10pt] ${textMain} break-inside-avoid break-before-avoid print:break-before-avoid ${className}`}
+      className={`official-signature-block pt-4 print:pt-3 text-[10.5pt] print:text-[10pt] ${textMain} break-inside-avoid break-before-avoid print:break-before-avoid ${className}`}
     >
       <div className="overflow-x-auto print:overflow-visible">
         {/*
