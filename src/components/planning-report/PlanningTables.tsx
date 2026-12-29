@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Plus, Trash2, Upload, RotateCcw } from 'lucide-react';
 import {
   AppSettings,
@@ -30,6 +30,7 @@ import {
   MONTHS_GENAP,
   PlanningReportState,
   PromesItem,
+  PromesTextDir,
   PromesWeekTone,
   ProtaItem,
   TOC_SECTIONS,
@@ -39,18 +40,41 @@ const DAYS_LIST: DayOfWeek[] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
 
 const TONE_BG: Record<PromesWeekTone, string> = {
   '': 'bg-white',
-  efektif: 'bg-lime-200/80',
-  kegiatan: 'bg-yellow-200/90',
-  libur: 'bg-sky-300/80',
+  efektif: 'bg-lime-200',
+  kegiatan: 'bg-yellow-200',
+  libur: 'bg-sky-200',
   sumatif: 'bg-red-500 text-white font-bold',
+  sts: 'bg-purple-200',
+  ujian: 'bg-orange-200',
+  cadangan: 'bg-teal-200',
+  rapat: 'bg-slate-200',
+  proyek: 'bg-pink-200',
 };
+
+const TONE_OPTIONS: { tone: PromesWeekTone; label: string; swatch: string; defaultVal: string }[] = [
+  { tone: '', label: 'Kosong', swatch: 'bg-white border-slate-300', defaultVal: '' },
+  { tone: 'efektif', label: 'Hijau (Efektif)', swatch: 'bg-lime-200 border-lime-500', defaultVal: '3' },
+  { tone: 'kegiatan', label: 'Kuning (Kegiatan)', swatch: 'bg-yellow-200 border-yellow-500', defaultVal: 'Keg' },
+  { tone: 'libur', label: 'Biru (Libur)', swatch: 'bg-sky-200 border-sky-500', defaultVal: 'Lib' },
+  { tone: 'sumatif', label: 'Merah (Sumatif/SAS)', swatch: 'bg-red-500 border-red-700', defaultVal: 'SAS' },
+  { tone: 'sts', label: 'Ungu (STS)', swatch: 'bg-purple-200 border-purple-500', defaultVal: 'STS' },
+  { tone: 'ujian', label: 'Oranye (Ujian)', swatch: 'bg-orange-200 border-orange-500', defaultVal: 'Ujian' },
+  { tone: 'cadangan', label: 'Toska (Cadangan)', swatch: 'bg-teal-200 border-teal-500', defaultVal: 'Cad' },
+  { tone: 'rapat', label: 'Abu (Rapat/Nilai)', swatch: 'bg-slate-200 border-slate-500', defaultVal: 'Rapat' },
+  { tone: 'proyek', label: 'Pink (Proyek/P5)', swatch: 'bg-pink-200 border-pink-500', defaultVal: 'P5' },
+];
 
 const NEXT_TONE: Record<PromesWeekTone, PromesWeekTone> = {
   '': 'efektif',
   efektif: 'kegiatan',
   kegiatan: 'libur',
-  libur: 'sumatif',
-  sumatif: '',
+  libur: 'sts',
+  sts: 'sumatif',
+  sumatif: 'ujian',
+  ujian: 'cadangan',
+  cadangan: 'rapat',
+  rapat: 'proyek',
+  proyek: '',
 };
 
 interface CommonPrintHeaderProps {
@@ -1146,10 +1170,14 @@ export const PromesSection: React.FC<{
   reportDate: string;
   cpSummaries: CpElementSummary[];
   items: PromesItem[];
+  cadanganWeeks: string[];
+  textDir: PromesTextDir;
   catatan: string;
   cadanganJp: number;
   attachment: UploadedSheetData | null;
   onChangeItems: (next: PromesItem[]) => void;
+  onChangeCadanganWeeks: (next: string[]) => void;
+  onChangeTextDir: (dir: PromesTextDir) => void;
   onChangeCatatan: (val: string) => void;
   onChangeAttachment: (next: UploadedSheetData | null) => void;
   className?: string;
@@ -1161,14 +1189,20 @@ export const PromesSection: React.FC<{
   reportDate,
   cpSummaries,
   items,
+  cadanganWeeks,
+  textDir,
   catatan,
   cadanganJp,
   attachment,
   onChangeItems,
+  onChangeCadanganWeeks,
+  onChangeTextDir,
   onChangeCatatan,
   onChangeAttachment,
   className = '',
 }) => {
+  const [brushMode, setBrushMode] = useState<'cycle' | PromesWeekTone>('cycle');
+
   const schoolDisplay = formatSchoolName(settings.schoolName, 'SMA Negeri 1 Tejakula');
   const subjectDisplay = formatSubjectTitle(
     settings.subject,
@@ -1194,6 +1228,8 @@ export const PromesSection: React.FC<{
     );
   }
 
+  const normCadangan = Array.from({ length: 30 }, (_, idx) => cadanganWeeks[idx] || '');
+
   const colTotals = Array.from({ length: 30 }, (_, colIdx) =>
     items.reduce((sum, row) => {
       const cell = row.weeks[colIdx];
@@ -1203,19 +1239,78 @@ export const PromesSection: React.FC<{
   );
   const totalEfektifJp = colTotals.reduce((a, b) => a + b, 0);
 
+  const cadanganColNums = normCadangan.map((v) => {
+    const n = Number(String(v).trim());
+    return String(v).trim() !== '' && !Number.isNaN(n) && n > 0 ? n : 0;
+  });
+  const hasAnyCadanganInput = normCadangan.some((v) => String(v).trim() !== '');
+  const sumCadanganCols = cadanganColNums.reduce((a, b) => a + b, 0);
+  const effectiveCadanganJp = hasAnyCadanganInput ? sumCadanganCols : cadanganJp;
+
+  // Determine which month/week columns have content so empty weeks are omitted in PDF
+  const rawMonthGroups = months
+    .map((month, mIdx) => {
+      const weeks = [1, 2, 3, 4, 5]
+        .map((wNum, wOffset) => ({
+          wNum,
+          colIdx: mIdx * 5 + wOffset,
+        }))
+        .filter(({ colIdx }) => {
+          const anyRowFilled = items.some((row) => {
+            const c = row.weeks[colIdx];
+            return (c?.value || '').trim() !== '' || (c?.tone || '') !== '';
+          });
+          const anyCadanganFilled = (normCadangan[colIdx] || '').trim() !== '';
+          return anyRowFilled || anyCadanganFilled;
+        });
+      return { month, weeks };
+    })
+    .filter((g) => g.weeks.length > 0);
+
+  const printMonthGroups =
+    rawMonthGroups.length > 0
+      ? rawMonthGroups
+      : months.map((month, mIdx) => ({
+          month,
+          weeks: [1, 2, 3, 4, 5].map((wNum, wOffset) => ({
+            wNum,
+            colIdx: mIdx * 5 + wOffset,
+          })),
+        }));
+
+  const printCols = printMonthGroups.flatMap((g) => g.weeks.map((w) => w.colIdx));
+  const printWeekWidthPct = (71.5 / Math.max(printCols.length, 1)).toFixed(3);
+
+  const getCellTextClass = (val: string) => {
+    const trimmed = (val || '').trim();
+    if (!trimmed) return '';
+    if (textDir === 'vertical-bt') return 'promes-vertical-bt';
+    if (textDir === 'vertical-tb') return 'promes-vertical-tb';
+    if (textDir === 'horizontal') return 'block break-words leading-tight';
+    // auto: keep short values (like 3, 6, STS, SAS) horizontal; rotate longer activity names vertically
+    return trimmed.length > 3 ? 'promes-vertical-bt' : 'block leading-tight';
+  };
+
   const cycleCell = (itemId: string, wIdx: number) => {
     onChangeItems(
       items.map((item) => {
         if (item.id !== itemId) return item;
         const weeks = [...item.weeks];
-        const curr = weeks[wIdx] || { value: '', tone: '' };
-        const nextTone = NEXT_TONE[curr.tone];
-        const nextVal =
-          nextTone === 'efektif'
-            ? curr.value || '3'
-            : nextTone === ''
+        const curr = weeks[wIdx] || { value: '', tone: '' as PromesWeekTone };
+        const nextTone: PromesWeekTone =
+          brushMode === 'cycle'
+            ? NEXT_TONE[curr.tone] || ''
+            : curr.tone === brushMode
             ? ''
-            : curr.value || (nextTone === 'sumatif' ? 'SAS' : nextTone === 'libur' ? 'Lib' : 'Keg');
+            : brushMode;
+        const presetDefault =
+          TONE_OPTIONS.find((o) => o.tone === nextTone)?.defaultVal || '';
+        const nextVal =
+          nextTone === ''
+            ? ''
+            : curr.value.trim() !== ''
+            ? curr.value
+            : presetDefault;
         weeks[wIdx] = { tone: nextTone, value: nextVal };
         return { ...item, weeks };
       })
@@ -1248,6 +1343,12 @@ export const PromesSection: React.FC<{
     );
   };
 
+  const updateCadanganCell = (colIdx: number, value: string) => {
+    const next = [...normCadangan];
+    next[colIdx] = value;
+    onChangeCadanganWeeks(next);
+  };
+
   return (
     <section className={`report-sub-section report-landscape-section ${className}`}>
       <SectionToolbarToggle
@@ -1262,13 +1363,61 @@ export const PromesSection: React.FC<{
             >
               <Plus className="w-3.5 h-3.5" /> Tambah Materi
             </button>
-            <span className="text-[11px] text-slate-600">
-              Klik area sel minggu untuk ganti warna (Hijau=Efektif, Kuning=Kegiatan, Biru=Libur/STS, Merah=Sumatif); klik teksnya untuk ubah isian.
-            </span>
             <UploadMiniButton onUploaded={onChangeAttachment} />
           </>
         }
       />
+
+      {/* Brush Palette & Print Orientation Controls */}
+      <div className="print:hidden mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 font-sans text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold text-slate-700 mr-1">Pilih Warna Kuas:</span>
+          <button
+            type="button"
+            onClick={() => setBrushMode('cycle')}
+            className={`px-2 py-1 rounded-md border font-semibold cursor-pointer ${
+              brushMode === 'cycle'
+                ? 'bg-slate-800 text-white border-slate-800'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+            }`}
+          >
+            Putar Otomatis
+          </button>
+          {TONE_OPTIONS.map((opt) => (
+            <button
+              key={opt.tone || 'empty'}
+              type="button"
+              onClick={() => setBrushMode(opt.tone)}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border cursor-pointer ${
+                brushMode === opt.tone
+                  ? 'ring-2 ring-blue-600 border-blue-600 bg-white font-bold text-slate-900'
+                  : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <span className={`w-3 h-3 rounded-xs border inline-block ${opt.swatch}`} />
+              <span>{opt.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="font-semibold text-slate-700">Arah Teks Kolom Minggu (PDF):</label>
+            <select
+              value={textDir}
+              onChange={(e) => onChangeTextDir(e.target.value as PromesTextDir)}
+              className="px-2 py-1 rounded-md border border-slate-300 bg-white text-slate-900 font-medium"
+            >
+              <option value="auto">Otomatis (Vertikal jika teks panjang)</option>
+              <option value="vertical-bt">Vertikal (Bawah → Atas)</option>
+              <option value="vertical-tb">Vertikal (Atas → Bawah)</option>
+              <option value="horizontal">Horizontal biasa</option>
+            </select>
+          </div>
+          <span className="text-slate-500">
+            Minggu yang kosong di semua baris otomatis <strong>disembunyikan</strong> saat simpan PDF.
+          </span>
+        </div>
+      </div>
 
       <PlanningPrintHeader
         settings={settings}
@@ -1288,8 +1437,9 @@ export const PromesSection: React.FC<{
 
       <CpSummaryBlock items={cpSummaries} compact />
 
-      <div className="overflow-x-auto print:overflow-visible">
-        <table className="print-bordered-table w-full min-w-[1150px] print:min-w-0 border-collapse border border-slate-900 text-[8.5pt] print:text-[6.8pt] print:leading-tight text-slate-900 table-fixed print:table-fixed">
+      {/* Screen Editable Table (shows all 30 weeks so any week can be filled) */}
+      <div className="print:hidden overflow-x-auto">
+        <table className="w-full min-w-[1200px] border-collapse border border-slate-900 text-[8.5pt] text-slate-900 table-fixed">
           <colgroup>
             <col style={{ width: '24%' }} />
             <col style={{ width: '4.5%' }} />
@@ -1299,10 +1449,7 @@ export const PromesSection: React.FC<{
           </colgroup>
           <thead>
             <tr className="bg-sky-100">
-              <th
-                rowSpan={2}
-                className="border border-slate-900 px-1.5 print:px-1 py-1 text-center"
-              >
+              <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 text-center">
                 Alur Tujuan Pembelajaran (ATP) / Materi Pembelajaran
               </th>
               <th rowSpan={2} className="border border-slate-900 px-0.5 py-1 text-center">
@@ -1321,10 +1468,7 @@ export const PromesSection: React.FC<{
             <tr className="bg-sky-50">
               {months.map((m) =>
                 [1, 2, 3, 4, 5].map((w) => (
-                  <th
-                    key={`${m}-${w}`}
-                    className="border border-slate-900 px-0 py-0.5 text-center"
-                  >
+                  <th key={`${m}-${w}`} className="border border-slate-900 px-0 py-0.5 text-center">
                     {w}
                   </th>
                 ))
@@ -1332,11 +1476,10 @@ export const PromesSection: React.FC<{
             </tr>
           </thead>
           {items.map((item) => (
-            <tbody key={item.id} className="keep-together break-inside-avoid">
+            <tbody key={item.id}>
               <tr className="bg-slate-100 font-bold">
                 <td colSpan={32} className="border border-slate-900 px-2 py-0.5 text-blue-950">
-                  <span className="hidden print:inline">{item.judulMateri}</span>
-                  <div className="print:hidden flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <input
                       type="text"
                       value={item.judulMateri}
@@ -1361,12 +1504,7 @@ export const PromesSection: React.FC<{
               </tr>
               <tr>
                 <td className="border border-slate-900 px-1.5 py-1 align-top leading-snug break-words text-left">
-                  <ol className="hidden print:block list-decimal list-outside pl-4 space-y-0.5">
-                    {item.tujuanPembelajaran.map((tp, idx) => (
-                      <li key={idx} className="text-left">{tp}</li>
-                    ))}
-                  </ol>
-                  <div className="print:hidden space-y-1">
+                  <div className="space-y-1">
                     {item.tujuanPembelajaran.map((tp, idx) => (
                       <div key={idx} className="flex items-start gap-1">
                         <span className="text-[8.5pt] text-slate-500 pt-1 shrink-0">
@@ -1426,7 +1564,6 @@ export const PromesSection: React.FC<{
                   </div>
                 </td>
                 <td className="border border-slate-900 px-1 py-1.5 align-top text-center font-bold">
-                  <span className="hidden print:inline">{item.alokasiWaktu}</span>
                   <input
                     type="text"
                     value={item.alokasiWaktu}
@@ -1437,33 +1574,30 @@ export const PromesSection: React.FC<{
                         )
                       )
                     }
-                    className="print:hidden w-full text-center border border-slate-200 rounded px-0.5 py-0.5 text-[8.5pt] bg-white"
+                    className="w-full text-center border border-slate-200 rounded px-0.5 py-0.5 text-[8.5pt] bg-white"
                   />
                 </td>
                 {item.weeks.map((cell, wIdx) => (
                   <td
                     key={wIdx}
                     onClick={() => cycleCell(item.id, wIdx)}
-                    title="Klik area sel untuk ganti warna status minggu"
-                    className={`border border-slate-900 px-0.5 py-1 text-center align-middle cursor-pointer print:cursor-default ${TONE_BG[cell.tone]}`}
+                    title="Klik area sel untuk ganti warna; klik teks untuk ubah isian"
+                    className={`border border-slate-900 px-0.5 py-1 text-center align-middle cursor-pointer ${TONE_BG[cell.tone] || 'bg-white'}`}
                   >
-                    <span className="hidden print:block text-[6pt] break-words leading-tight">
-                      {cell.value}
-                    </span>
                     <input
                       type="text"
                       value={cell.value}
                       onClick={(e) => e.stopPropagation()}
                       onChange={(e) => updateCellValue(item.id, wIdx, e.target.value)}
-                      title="Ketik isi sel minggu (mis. 3, STS, SAS, Lib, Keg) — klik pinggir sel untuk ganti warna"
-                      className="print:hidden w-full text-center bg-transparent focus:bg-white/90 focus:outline-none focus:ring-1 focus:ring-blue-500 rounded px-0 py-0.5 text-[7.5pt] leading-tight"
+                      title="Ketik angka JP atau nama kegiatan (pada PDF teks panjang otomatis vertikal)"
+                      className="w-full text-center bg-transparent focus:bg-white/90 focus:text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500 rounded px-0 py-0.5 text-[7.5pt] leading-tight"
                     />
                   </td>
                 ))}
               </tr>
             </tbody>
           ))}
-          <tbody className="keep-together break-inside-avoid">
+          <tbody>
             <tr className="font-bold bg-slate-200">
               <td className="border border-slate-900 px-2 py-1">Jumlah Jam Efektif</td>
               <td className="border border-slate-900 px-1 py-1 text-center">
@@ -1476,24 +1610,180 @@ export const PromesSection: React.FC<{
               ))}
             </tr>
             <tr className="font-bold bg-slate-100">
-              <td className="border border-slate-900 px-2 py-1">Jumlah Jam Cadangan</td>
-              <td className="border border-slate-900 px-1 py-1 text-center">
-                {cadanganJp} JP
+              <td className="border border-slate-900 px-2 py-1">
+                <div>Jumlah Jam Cadangan</div>
+                <div className="text-[7pt] font-normal text-slate-500">
+                  Isi angka JP di minggu/bulan cadangan →
+                </div>
               </td>
-              <td colSpan={30} className="border border-slate-900 px-2 py-1" />
+              <td className="border border-slate-900 px-1 py-1 text-center">
+                {effectiveCadanganJp} JP
+              </td>
+              {normCadangan.map((val, colIdx) => {
+                const filled = val.trim() !== '';
+                return (
+                  <td
+                    key={colIdx}
+                    className={`border border-slate-900 px-0 py-0.5 text-center ${
+                      filled ? 'bg-teal-200' : 'bg-white'
+                    }`}
+                  >
+                    <input
+                      type="text"
+                      value={val}
+                      onChange={(e) => updateCadanganCell(colIdx, e.target.value)}
+                      title="Isi jam cadangan pada minggu ini (mis. 3)"
+                      className="w-full text-center bg-transparent focus:bg-white focus:outline-none focus:ring-1 focus:ring-teal-600 rounded px-0 py-0.5 text-[7.5pt]"
+                    />
+                  </td>
+                );
+              })}
             </tr>
             <tr className="font-bold bg-slate-200">
               <td className="border border-slate-900 px-2 py-1">
                 Jumlah Jam Total Semester {semester}
               </td>
               <td className="border border-slate-900 px-1 py-1 text-center">
-                {totalEfektifJp + cadanganJp} JP
+                {totalEfektifJp + effectiveCadanganJp} JP
               </td>
-              <td colSpan={30} className="border border-slate-900 px-2 py-1" />
+              {Array.from({ length: 30 }).map((_, colIdx) => {
+                const colSum = colTotals[colIdx] + cadanganColNums[colIdx];
+                return (
+                  <td key={colIdx} className="border border-slate-900 px-0.5 py-1 text-center">
+                    {colSum > 0 ? colSum : ''}
+                  </td>
+                );
+              })}
             </tr>
           </tbody>
         </table>
       </div>
+
+      {/* Print / PDF Table (auto-hides completely empty weeks & aligns reserve hours cleanly) */}
+      <table className="hidden print:table print-bordered-table w-full border-collapse border border-slate-900 text-[6.8pt] leading-tight text-slate-900 table-fixed">
+        <colgroup>
+          <col style={{ width: '24%' }} />
+          <col style={{ width: '4.5%' }} />
+          {printCols.map((colIdx) => (
+            <col key={colIdx} style={{ width: `${printWeekWidthPct}%` }} />
+          ))}
+        </colgroup>
+        <thead>
+          <tr className="bg-sky-100">
+            <th rowSpan={2} className="border border-slate-900 px-1 py-1 text-center">
+              Alur Tujuan Pembelajaran (ATP) / Materi Pembelajaran
+            </th>
+            <th rowSpan={2} className="border border-slate-900 px-0.5 py-1 text-center">
+              AW (JP)
+            </th>
+            {printMonthGroups.map((g) => (
+              <th
+                key={g.month}
+                colSpan={g.weeks.length}
+                className="border border-slate-900 px-0.5 py-0.5 text-center"
+              >
+                {g.month}
+              </th>
+            ))}
+          </tr>
+          <tr className="bg-sky-50">
+            {printMonthGroups.flatMap((g) =>
+              g.weeks.map(({ wNum, colIdx }) => (
+                <th key={colIdx} className="border border-slate-900 px-0 py-0.5 text-center">
+                  {wNum}
+                </th>
+              ))
+            )}
+          </tr>
+        </thead>
+        {items.map((item) => (
+          <tbody key={item.id} className="keep-together break-inside-avoid">
+            <tr className="bg-slate-100 font-bold">
+              <td
+                colSpan={2 + printCols.length}
+                className="border border-slate-900 px-2 py-0.5 text-blue-950"
+              >
+                {item.judulMateri}
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-slate-900 px-1.5 py-1 align-top leading-snug break-words text-left">
+                <ol className="list-decimal list-outside pl-4 space-y-0.5">
+                  {item.tujuanPembelajaran.map((tp, idx) => (
+                    <li key={idx} className="text-left">
+                      {tp}
+                    </li>
+                  ))}
+                </ol>
+              </td>
+              <td className="border border-slate-900 px-1 py-1.5 align-top text-center">
+                {item.alokasiWaktu}
+              </td>
+              {printCols.map((colIdx) => {
+                const cell = item.weeks[colIdx] || { value: '', tone: '' as PromesWeekTone };
+                return (
+                  <td
+                    key={colIdx}
+                    className={`border border-slate-900 px-0.5 py-1 text-center align-middle ${TONE_BG[cell.tone] || 'bg-white'}`}
+                  >
+                    <span className={`text-[6pt] ${getCellTextClass(cell.value)}`}>
+                      {cell.value}
+                    </span>
+                  </td>
+                );
+              })}
+            </tr>
+          </tbody>
+        ))}
+        <tbody className="keep-together break-inside-avoid">
+          <tr className="bg-slate-200">
+            <td className="border border-slate-900 px-2 py-1">Jumlah Jam Efektif</td>
+            <td className="border border-slate-900 px-1 py-1 text-center">
+              {totalEfektifJp} JP
+            </td>
+            {printCols.map((colIdx) => (
+              <td key={colIdx} className="border border-slate-900 px-0.5 py-1 text-center">
+                {colTotals[colIdx] > 0 ? colTotals[colIdx] : ''}
+              </td>
+            ))}
+          </tr>
+          <tr className="bg-slate-100">
+            <td className="border border-slate-900 px-2 py-1">Jumlah Jam Cadangan</td>
+            <td className="border border-slate-900 px-1 py-1 text-center">
+              {effectiveCadanganJp} JP
+            </td>
+            {printCols.map((colIdx) => {
+              const v = (normCadangan[colIdx] || '').trim();
+              return (
+                <td
+                  key={colIdx}
+                  className={`border border-slate-900 px-0.5 py-1 text-center ${
+                    v ? 'bg-teal-200' : ''
+                  }`}
+                >
+                  <span className={`text-[6pt] ${getCellTextClass(v)}`}>{v}</span>
+                </td>
+              );
+            })}
+          </tr>
+          <tr className="bg-slate-200">
+            <td className="border border-slate-900 px-2 py-1">
+              Jumlah Jam Total Semester {semester}
+            </td>
+            <td className="border border-slate-900 px-1 py-1 text-center">
+              {totalEfektifJp + effectiveCadanganJp} JP
+            </td>
+            {printCols.map((colIdx) => {
+              const colSum = colTotals[colIdx] + cadanganColNums[colIdx];
+              return (
+                <td key={colIdx} className="border border-slate-900 px-0.5 py-1 text-center">
+                  {colSum > 0 ? colSum : ''}
+                </td>
+              );
+            })}
+          </tr>
+        </tbody>
+      </table>
 
       <div className="print-keep-with-next break-before-avoid mt-2 italic text-[11pt] text-slate-800">
         <span className="hidden print:inline">{catatan}</span>

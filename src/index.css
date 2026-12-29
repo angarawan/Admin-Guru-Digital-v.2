@@ -551,3 +551,21 @@
 .report-document-tnr .report-sub-block:last-child {
   margin-bottom: 0 !important;
 }
+
+/* Vertical text orientation for narrow Promes week columns so full activity names fit without widening columns */
+.promes-vertical-bt {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  display: inline-block;
+  margin: 0 auto;
+  line-height: 1.05;
+}
+.promes-vertical-tb {
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  display: inline-block;
+  margin: 0 auto;
+  line-height: 1.05;
+}
+

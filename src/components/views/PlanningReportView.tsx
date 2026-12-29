@@ -483,6 +483,12 @@ export const PlanningReportView: React.FC<PlanningReportViewProps> = ({
             reportDate={reportDate}
             cpSummaries={state.cpSummaries}
             items={semester === 'Ganjil' ? state.promesGanjil : state.promesGenap}
+            cadanganWeeks={
+              semester === 'Ganjil'
+                ? state.promesCadanganGanjil || Array(30).fill('')
+                : state.promesCadanganGenap || Array(30).fill('')
+            }
+            textDir={state.promesTextDir || 'auto'}
             catatan={state.promesCatatan}
             cadanganJp={state.cadanganMinggu * state.jpPerMinggu}
             attachment={state.promesAttachment}
@@ -491,6 +497,14 @@ export const PlanningReportView: React.FC<PlanningReportViewProps> = ({
                 semester === 'Ganjil' ? { promesGanjil: next } : { promesGenap: next }
               )
             }
+            onChangeCadanganWeeks={(next) =>
+              updateState(
+                semester === 'Ganjil'
+                  ? { promesCadanganGanjil: next }
+                  : { promesCadanganGenap: next }
+              )
+            }
+            onChangeTextDir={(dir) => updateState({ promesTextDir: dir })}
             onChangeCatatan={(val) => updateState({ promesCatatan: val })}
             onChangeAttachment={(next) => updateState({ promesAttachment: next })}
             className={activeTab === 'promes' ? 'report-first-section' : ''}

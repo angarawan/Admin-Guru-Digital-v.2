@@ -32,7 +32,19 @@ export interface ProtaItem {
   tujuanPembelajaran: string[];
 }
 
-export type PromesWeekTone = '' | 'efektif' | 'kegiatan' | 'libur' | 'sumatif';
+export type PromesWeekTone =
+  | ''
+  | 'efektif'
+  | 'kegiatan'
+  | 'libur'
+  | 'sumatif'
+  | 'sts'
+  | 'ujian'
+  | 'cadangan'
+  | 'rapat'
+  | 'proyek';
+
+export type PromesTextDir = 'auto' | 'vertical-bt' | 'vertical-tb' | 'horizontal';
 
 export interface PromesWeekCell {
   value: string;
@@ -100,6 +112,9 @@ export interface PlanningReportState {
   protaAttachment: UploadedSheetData | null;
   promesGanjil: PromesItem[];
   promesGenap: PromesItem[];
+  promesCadanganGanjil?: string[];
+  promesCadanganGenap?: string[];
+  promesTextDir?: PromesTextDir;
   promesCatatan: string;
   promesAttachment: UploadedSheetData | null;
   atpRows: AtpRow[];
