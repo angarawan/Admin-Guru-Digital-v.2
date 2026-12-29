@@ -127,8 +127,8 @@ const PlanningIdentityTable: React.FC<{ rows: IdentityRow[]; compact?: boolean }
 }) => (
   <table
     className={`report-identity ${
-      compact ? 'mb-1.5 text-[9.5pt] print:text-[8.5pt]' : 'mb-2 text-[10pt] print:text-[9.5pt]'
-    } text-slate-900 border-none leading-tight`}
+      compact ? 'mb-1.5 text-[10pt] print:text-[9.5pt]' : 'mb-2 text-[10.5pt] print:text-[10pt]'
+    } text-slate-900 border-none leading-snug`}
   >
     <tbody>
       {rows.map((r) => (
@@ -151,8 +151,8 @@ const CpSummaryBlock: React.FC<{ items: CpElementSummary[]; compact?: boolean }>
   <div
     className={`${
       compact
-        ? 'mb-2 text-[9pt] print:text-[8pt] leading-tight'
-        : 'mb-2.5 text-[9.5pt] print:text-[9pt] leading-snug'
+        ? 'mb-2 text-[9.5pt] print:text-[9pt] leading-snug'
+        : 'mb-2.5 text-[10pt] print:text-[9.5pt] leading-snug'
     } text-slate-900`}
   >
     <p className="font-bold mb-0.5">Capaian Pembelajaran (CP)</p>
@@ -1279,7 +1279,14 @@ export const PromesSection: React.FC<{
         }));
 
   const printCols = printMonthGroups.flatMap((g) => g.weeks.map((w) => w.colIdx));
-  const printWeekWidthPct = (71.5 / Math.max(printCols.length, 1)).toFixed(3);
+  const printWeekCount = Math.max(printCols.length, 1);
+  // Keep week columns compact (2.1%–3.0% width) when empty weeks are hidden so ATP gets extra room
+  const printWeekWidthNum = Math.min(3.0, Math.max(2.1, 63 / printWeekCount));
+  const printAwWidthNum = 5.5;
+  const printAtpWidthNum = Math.max(30, 100 - printAwWidthNum - printWeekWidthNum * printWeekCount);
+  const printWeekWidthPct = printWeekWidthNum.toFixed(3);
+  const printAwWidthPct = printAwWidthNum.toFixed(3);
+  const printAtpWidthPct = printAtpWidthNum.toFixed(3);
 
   const getCellTextClass = (val: string) => {
     const trimmed = (val || '').trim();
@@ -1660,17 +1667,17 @@ export const PromesSection: React.FC<{
       </div>
 
       {/* Print / PDF Table (auto-hides completely empty weeks & aligns reserve hours cleanly) */}
-      <table className="hidden print:table print-bordered-table w-full border-collapse border border-slate-900 text-[6.8pt] leading-tight text-slate-900 table-fixed">
+      <table className="hidden print:table print-bordered-table w-full border-collapse border border-slate-900 text-[8.5pt] leading-tight text-slate-900 table-fixed">
         <colgroup>
-          <col style={{ width: '24%' }} />
-          <col style={{ width: '4.5%' }} />
+          <col style={{ width: `${printAtpWidthPct}%` }} />
+          <col style={{ width: `${printAwWidthPct}%` }} />
           {printCols.map((colIdx) => (
             <col key={colIdx} style={{ width: `${printWeekWidthPct}%` }} />
           ))}
         </colgroup>
         <thead>
-          <tr className="bg-sky-100">
-            <th rowSpan={2} className="border border-slate-900 px-1 py-1 text-center">
+          <tr className="bg-sky-100 text-[8pt]">
+            <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 text-center">
               Alur Tujuan Pembelajaran (ATP) / Materi Pembelajaran
             </th>
             <th rowSpan={2} className="border border-slate-900 px-0.5 py-1 text-center">
@@ -1680,13 +1687,13 @@ export const PromesSection: React.FC<{
               <th
                 key={g.month}
                 colSpan={g.weeks.length}
-                className="border border-slate-900 px-0.5 py-0.5 text-center"
+                className="border border-slate-900 px-0.5 py-0.5 text-center leading-tight"
               >
                 {g.month}
               </th>
             ))}
           </tr>
-          <tr className="bg-sky-50">
+          <tr className="bg-sky-50 text-[7.5pt]">
             {printMonthGroups.flatMap((g) =>
               g.weeks.map(({ wNum, colIdx }) => (
                 <th key={colIdx} className="border border-slate-900 px-0 py-0.5 text-center">
@@ -1698,7 +1705,7 @@ export const PromesSection: React.FC<{
         </thead>
         {items.map((item) => (
           <tbody key={item.id} className="keep-together break-inside-avoid">
-            <tr className="bg-slate-100 font-bold">
+            <tr className="bg-slate-100 font-bold text-[9pt]">
               <td
                 colSpan={2 + printCols.length}
                 className="border border-slate-900 px-2 py-0.5 text-blue-950"
@@ -1707,7 +1714,7 @@ export const PromesSection: React.FC<{
               </td>
             </tr>
             <tr>
-              <td className="border border-slate-900 px-1.5 py-1 align-top leading-snug break-words text-left">
+              <td className="border border-slate-900 px-1.5 py-1 align-top text-[8.5pt] leading-snug break-words text-left">
                 <ol className="list-decimal list-outside pl-4 space-y-0.5">
                   {item.tujuanPembelajaran.map((tp, idx) => (
                     <li key={idx} className="text-left">
@@ -1716,7 +1723,7 @@ export const PromesSection: React.FC<{
                   ))}
                 </ol>
               </td>
-              <td className="border border-slate-900 px-1 py-1.5 align-top text-center">
+              <td className="border border-slate-900 px-1 py-1.5 align-top text-center text-[8pt]">
                 {item.alokasiWaktu}
               </td>
               {printCols.map((colIdx) => {
@@ -1726,7 +1733,7 @@ export const PromesSection: React.FC<{
                     key={colIdx}
                     className={`border border-slate-900 px-0.5 py-1 text-center align-middle ${TONE_BG[cell.tone] || 'bg-white'}`}
                   >
-                    <span className={`text-[6pt] ${getCellTextClass(cell.value)}`}>
+                    <span className={`text-[7.8pt] ${getCellTextClass(cell.value)}`}>
                       {cell.value}
                     </span>
                   </td>
@@ -1735,14 +1742,14 @@ export const PromesSection: React.FC<{
             </tr>
           </tbody>
         ))}
-        <tbody className="keep-together break-inside-avoid">
+        <tbody className="keep-together break-inside-avoid text-[8pt]">
           <tr className="bg-slate-200">
             <td className="border border-slate-900 px-2 py-1">Jumlah Jam Efektif</td>
             <td className="border border-slate-900 px-1 py-1 text-center">
               {totalEfektifJp} JP
             </td>
             {printCols.map((colIdx) => (
-              <td key={colIdx} className="border border-slate-900 px-0.5 py-1 text-center">
+              <td key={colIdx} className="border border-slate-900 px-0.5 py-1 text-center text-[7.8pt]">
                 {colTotals[colIdx] > 0 ? colTotals[colIdx] : ''}
               </td>
             ))}
@@ -1761,7 +1768,7 @@ export const PromesSection: React.FC<{
                     v ? 'bg-teal-200' : ''
                   }`}
                 >
-                  <span className={`text-[6pt] ${getCellTextClass(v)}`}>{v}</span>
+                  <span className={`text-[7.8pt] ${getCellTextClass(v)}`}>{v}</span>
                 </td>
               );
             })}
@@ -1776,7 +1783,7 @@ export const PromesSection: React.FC<{
             {printCols.map((colIdx) => {
               const colSum = colTotals[colIdx] + cadanganColNums[colIdx];
               return (
-                <td key={colIdx} className="border border-slate-900 px-0.5 py-1 text-center">
+                <td key={colIdx} className="border border-slate-900 px-0.5 py-1 text-center text-[7.8pt]">
                   {colSum > 0 ? colSum : ''}
                 </td>
               );
@@ -1785,13 +1792,13 @@ export const PromesSection: React.FC<{
         </tbody>
       </table>
 
-      <div className="print-keep-with-next break-before-avoid mt-2 italic text-[11pt] text-slate-800">
+      <div className="print-keep-with-next break-before-avoid mt-2 italic text-[9pt] print:text-[8.5pt] text-slate-800">
         <span className="hidden print:inline">{catatan}</span>
         <input
           type="text"
           value={catatan}
           onChange={(e) => onChangeCatatan(e.target.value)}
-          className="print:hidden w-full max-w-md border border-slate-200 rounded px-2 py-1 text-[11pt] not-italic"
+          className="print:hidden w-full max-w-md border border-slate-200 rounded px-2 py-1 text-[9pt] not-italic"
         />
       </div>
 
